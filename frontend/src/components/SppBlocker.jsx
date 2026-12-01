@@ -2,6 +2,7 @@
   import { useNavigate } from 'react-router-dom';
   import api from '../services/api';
   import { AlertCircle, ArrowRight, Loader2 } from 'lucide-react';
+  import SppWarning from './SppWarning';
 
   const MONTHS = [
     'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -22,17 +23,18 @@
           const fetchedItems = rawData?.data?.data || rawData?.data || rawData || [];
           
           const today = new Date();
-          const isPastDueDate = today.getDate() >= 10;
+          const isBlockPeriod = today.getDate() >= 10;
+          const currentMonth = today.getMonth() + 1;
+          const currentYear = today.getFullYear();
           
-          // PERBAIKAN: Cek is_blocked, JANGAN hanya cek tanggal
-          const nunggak = fetchedItems.find((spp) => {
-            // Jika tagihan punya is_blocked == true dan belum lunas, maka blokir!
-            if (spp.is_blocked !== undefined) {
-                return spp.is_blocked === true && spp.status === 'Belum Bayar';
-            }
-            // Fallback: Jika kolom is_blocked belum ada di DB, pakai tanggal
-            return spp.status === 'Belum Bayar' && isPastDueDate;
-          });
+          const tagihanBulanIni = fetchedItems.find((spp) =>
+            Number(spp.bulan) === currentMonth && Number(spp.tahun) === currentYear
+          );
+          const nunggak = isBlockPeriod && tagihanBulanIni && (
+            tagihanBulanIni.is_blocked !== undefined
+              ? tagihanBulanIni.is_blocked === true && tagihanBulanIni.status === 'Belum Bayar'
+              : tagihanBulanIni.status === 'Belum Bayar'
+          ) ? tagihanBulanIni : null;
 
           if (nunggak) {
             setIsLocked(true);
@@ -58,8 +60,9 @@
     }
 
     return (
-      // Relative wrapper untuk menampung halaman asli dan overlay
-      <div className="relative min-h-screen">
+      <>
+        <SppWarning />
+        <div className="relative min-h-screen">
         
         {/* 1. TAMPILKAN HALAMAN ASLINYA (Tabel Nilai) DI BELAKANG */}
         <div className={isLocked ? 'pointer-events-none select-none filter blur-[4px]' : ''}>
@@ -111,6 +114,7 @@
             </div>
           </div>
         )}
-      </div>
+        </div>
+      </>
     );
   }
