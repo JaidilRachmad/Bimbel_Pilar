@@ -22,21 +22,21 @@ export default function SppWarning() {
         
         const today = new Date();
         const tanggalHariIni = today.getDate();
+        const bulanIni = today.getMonth() + 1;
+        const tahunIni = today.getFullYear();
         
         // 1. Warning HANYA muncul untuk tanggal 1 sampai 9
         const isWarningPeriod = tanggalHariIni >= 1 && tanggalHariIni < 10;
 
         if (isWarningPeriod) {
-          // 2. Cari tagihan yang belum dibayar DAN belum diblokir oleh admin
-          const nunggak = fetchedItems.find((spp) => {
-            if (spp.status === 'Lunas') return false;
-            
-            // Jika admin sudah membuka blokir (is_blocked: false), jangan tampilkan warning
-            if (spp.is_blocked !== undefined && spp.is_blocked === false) return false;
-            
-            // Jika belum bayar, tampilkan warning
-            return true;
-          });
+          const tagihanBulanIni = fetchedItems.find((spp) =>
+            Number(spp.bulan) === bulanIni && Number(spp.tahun) === tahunIni
+          );
+          const nunggak = tagihanBulanIni &&
+            tagihanBulanIni.status !== 'Lunas' &&
+            tagihanBulanIni.is_blocked !== false
+            ? tagihanBulanIni
+            : null;
           
           if (nunggak) {
             setTagihanNunggak(nunggak);
