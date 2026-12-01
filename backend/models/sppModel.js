@@ -23,6 +23,7 @@ function pickWritable(input = {}) {
     for (const key of WRITABLE_FIELDS) {
         if (input[key] !== undefined) out[key] = input[key];
     }
+    if (out.status === "Lunas") out.is_blocked = false;
     if (Object.keys(out).length === 0) throw new Error("Tidak ada field yang boleh disimpan");
     return out;
 }
