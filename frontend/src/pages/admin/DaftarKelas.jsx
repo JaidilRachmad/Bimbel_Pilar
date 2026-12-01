@@ -8,7 +8,7 @@ import {
   Filter, FileUp, FileDown, Edit, Trash2, Info, LoaderCircle
 } from 'lucide-react';
 
-const KAPASITAS_KELAS = 15;
+const KAPASITAS_KELAS = 16;
 const LIMIT_KELAS = 10;
 
 function getWaliKelas(kelas) {
