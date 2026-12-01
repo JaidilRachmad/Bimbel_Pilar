@@ -6,6 +6,14 @@ import {
   Trash2, Edit, Search, Filter, ChevronDown, ChevronRight, User, X, Unlock
 } from 'lucide-react';
 
+const getCurrentMonthBill = (tagihan) => {
+  const today = new Date();
+  return tagihan.find((item) =>
+    Number(item.bulan) === today.getMonth() + 1 &&
+    Number(item.tahun) === today.getFullYear()
+  );
+};
+
 export default function ManajemenSpp() {
   const [dataSpp, setDataSpp] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -148,20 +156,18 @@ export default function ManajemenSpp() {
     }
   };
 
-  // --- LOGIKA POIN 8: BUKA BLOKIR PER SISWA (DISEMPURNAKAN) ---
+  // Tombol tetap per siswa, tetapi hanya membuka tagihan bulan berjalan.
   const handleBukaBlokir = async (siswa) => {
-    // Hanya filter tagihan yang terblokir DAN masih Belum Bayar
-    const tagihanDiblokir = siswa.tagihan.filter(t => t.is_blocked && t.status !== 'Lunas');
-    
-    if (tagihanDiblokir.length === 0) return;
+    const tagihanBulanIni = getCurrentMonthBill(siswa.tagihan);
+    if (!tagihanBulanIni || !tagihanBulanIni.is_blocked || tagihanBulanIni.status === 'Lunas') return;
 
-    const konfirmasi = window.confirm(`Buka blokir untuk ${tagihanDiblokir.length} bulan tagihan milik ${siswa.nama}?\n\nPastikan pembayaran sudah digabung/diverifikasi.`);
+    const konfirmasi = window.confirm(
+      `Buka blokir SPP bulan ini untuk ${siswa.nama}?\n\nPastikan pembayaran sudah diverifikasi.`
+    );
     if (!konfirmasi) return;
 
     try {
-      await Promise.all(
-        tagihanDiblokir.map(spp => api.put(`/tagihan-spp/${spp.id}/buka-blokir`))
-      );
+      await api.put(`/tagihan-spp/${tagihanBulanIni.id}/buka-blokir`);
       
       alert(`Blokir akses untuk ${siswa.nama} berhasil dibuka!`);
       fetchTagihan(); 
@@ -266,8 +272,8 @@ export default function ManajemenSpp() {
                   studentsList.map((siswa) => {
                     const isExpanded = expandedStudents[siswa.siswa_id];
                     const isAllLunas = siswa.tagihan.every(t => t.status === 'Lunas');
-                    // Cek apakah ada tagihan yang is_blocked true DAN statusnya BUKAN Lunas
-                    const hasBlockedBill = siswa.tagihan.some(t => t.is_blocked === true && t.status !== 'Lunas'); 
+                    const tagihanBulanIni = getCurrentMonthBill(siswa.tagihan);
+                    const hasBlockedBill = tagihanBulanIni?.is_blocked === true && tagihanBulanIni.status !== 'Lunas';
 
                     return (
                       <React.Fragment key={siswa.siswa_id}>
@@ -310,7 +316,7 @@ export default function ManajemenSpp() {
                                     handleBukaBlokir(siswa); 
                                   }}
                                   className="px-3 py-1.5 bg-orange-100 text-orange-700 hover:bg-orange-200 rounded-lg text-xs font-bold flex items-center gap-1 transition"
-                                  title="Buka Blokir Siswa Ini"
+                                  title="Buka blokir tagihan bulan ini"
                                 >
                                   <Unlock className="w-3.5 h-3.5" />
                                   Buka Blokir
