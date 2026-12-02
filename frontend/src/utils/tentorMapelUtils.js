@@ -1,5 +1,9 @@
 const MAPEL_ORDER = ['bahasa indonesia', 'matematika', 'ipa', 'bahasa inggris'];
 
+function getRelation(value) {
+  return Array.isArray(value) ? value[0] : value;
+}
+
 function compareMapel(a, b) {
   const indexA = MAPEL_ORDER.indexOf(a.nama.trim().toLocaleLowerCase('id'));
   const indexB = MAPEL_ORDER.indexOf(b.nama.trim().toLocaleLowerCase('id'));
@@ -8,24 +12,64 @@ function compareMapel(a, b) {
   return orderA - orderB || a.nama.localeCompare(b.nama, 'id');
 }
 
-export function getAssignedMapels(assignments = []) {
+export function getAssignmentMapel(assignment = {}) {
+  const mapel = getRelation(assignment.mapel);
+  const id = mapel?.id ?? assignment.mapel_id ?? assignment.mapelId;
+  const nama = mapel?.nama ?? assignment.mapel_nama ?? assignment.mapelNama;
+  return id && typeof nama === 'string' && nama.trim()
+    ? { id, nama: nama.trim() }
+    : null;
+}
+
+export function getAssignmentKelas(assignment = {}) {
+  const kelas = getRelation(assignment.kelas);
+  const id = assignment.kelas_id ?? assignment.kelasId ?? kelas?.id;
+  return kelas && id ? { ...kelas, id } : null;
+}
+
+export function sameMapelName(left, right) {
+  const normalize = (value) => String(value ?? '').trim().toLocaleLowerCase('id');
+  return Boolean(normalize(left)) && normalize(left) === normalize(right);
+}
+
+export function getAssignedMapelCounts(assignments = []) {
   const mapelById = new Map();
   assignments.forEach((assignment) => {
-    const mapel = Array.isArray(assignment.mapel) ? assignment.mapel[0] : assignment.mapel;
-    const id = mapel?.id ?? assignment.mapel_id;
-    if (id && mapel?.nama) mapelById.set(id, { id, nama: mapel.nama });
+    const mapel = getAssignmentMapel(assignment);
+    if (!mapel) return;
+    let item = mapelById.get(mapel.id);
+    if (!item) {
+      item = { ...mapel, kelasIds: new Set() };
+      mapelById.set(mapel.id, item);
+    }
+    const kelasId = assignment.kelas_id
+      ?? assignment.kelasId
+      ?? getAssignmentKelas(assignment)?.id;
+    if (kelasId) item.kelasIds.add(kelasId);
   });
-  return [...mapelById.values()].sort(compareMapel);
+
+  return [...mapelById.values()]
+    .map(({ kelasIds, ...mapel }) => ({ ...mapel, jumlah: kelasIds.size }))
+    .sort(compareMapel);
+}
+
+export function getAssignedMapels(assignments = []) {
+  return getAssignedMapelCounts(assignments)
+    .map(({ id, nama }) => ({ id, nama }));
 }
 
 export function groupKelasTentorAssignments(assignments = []) {
   const groups = new Map();
 
-  assignments.filter((assignment) => assignment.kelas).forEach((assignment) => {
-    let group = groups.get(assignment.kelas_id);
+  assignments.forEach((assignment) => {
+    const kelas = getAssignmentKelas(assignment);
+    const kelasId = assignment.kelas_id ?? assignment.kelasId ?? kelas?.id;
+    if (!kelas || !kelasId) return;
+
+    let group = groups.get(kelasId);
     if (!group) {
-      group = { ...assignment, id: assignment.kelas_id, assignmentRows: [] };
-      groups.set(assignment.kelas_id, group);
+      group = { ...assignment, kelas, kelas_id: kelasId, id: kelasId, assignmentRows: [] };
+      groups.set(kelasId, group);
     }
     group.assignmentRows.push(assignment);
   });
