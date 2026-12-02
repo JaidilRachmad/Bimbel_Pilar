@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import DashboardLayout from '../../layouts/DashboardLayout';
 import { adminKelasStats } from '../../data/dummy';
 import { createKelas, deleteKelas, getAllKelas, updateKelas } from '../../services/kelasService';
@@ -10,12 +10,34 @@ import {
 
 const KAPASITAS_KELAS = 16;
 const LIMIT_KELAS = 10;
+const NO_MAPEL = '__no_mapel__';
+const MAPEL_ORDER = ['bahasa indonesia', 'matematika', 'ipa', 'bahasa inggris'];
+const MAPEL_COLORS = [
+  'bg-blue-100 text-blue-800 ring-blue-200',
+  'bg-emerald-100 text-emerald-800 ring-emerald-200',
+  'bg-amber-100 text-amber-800 ring-amber-200',
+  'bg-violet-100 text-violet-800 ring-violet-200',
+  'bg-rose-100 text-rose-800 ring-rose-200',
+  'bg-cyan-100 text-cyan-800 ring-cyan-200',
+  'bg-orange-100 text-orange-800 ring-orange-200',
+  'bg-indigo-100 text-indigo-800 ring-indigo-200',
+];
 
-function getWaliKelas(kelas) {
-  return (kelas.kelas_tentor ?? [])
-    .map(({ tentor_profile }) => tentor_profile?.nama)
-    .filter(Boolean)
-    .join(', ') || '-';
+function getAssignmentMapel(assignment) {
+  const mapel = Array.isArray(assignment.mapel) ? assignment.mapel[0] : assignment.mapel;
+  const id = mapel?.id ?? assignment.mapel_id ?? NO_MAPEL;
+  return {
+    id,
+    nama: mapel?.nama ?? 'Mapel belum diatur',
+  };
+}
+
+function compareMapel(a, b) {
+  const indexA = MAPEL_ORDER.indexOf(a.nama.trim().toLocaleLowerCase('id-ID'));
+  const indexB = MAPEL_ORDER.indexOf(b.nama.trim().toLocaleLowerCase('id-ID'));
+  const orderA = indexA < 0 ? MAPEL_ORDER.length : indexA;
+  const orderB = indexB < 0 ? MAPEL_ORDER.length : indexB;
+  return orderA - orderB || a.nama.localeCompare(b.nama, 'id');
 }
 
 export default function DaftarKelas() {
@@ -33,6 +55,25 @@ export default function DaftarKelas() {
   const [deleteError, setDeleteError] = useState('');
   const [refreshVersion, setRefreshVersion] = useState(0);
   const [sortOrder, setSortOrder] = useState('asc');
+
+  const mapelLegend = useMemo(() => {
+    const mapelById = new Map();
+    kelasList.forEach((kelas) => {
+      (kelas.kelas_tentor ?? []).forEach((assignment) => {
+        const mapel = getAssignmentMapel(assignment);
+        mapelById.set(mapel.id, mapel);
+      });
+    });
+
+    return [...mapelById.values()].sort(compareMapel);
+  }, [kelasList]);
+
+  const mapelColorById = useMemo(() => new Map(
+    mapelLegend.map((mapel, index) => [
+      mapel.id,
+      MAPEL_COLORS[index % MAPEL_COLORS.length],
+    ])
+  ), [mapelLegend]);
 
   useEffect(() => {
     let active = true;
@@ -152,6 +193,21 @@ export default function DaftarKelas() {
         </button>
       </div>
 
+      {mapelLegend.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 border-y border-gray-100 px-4 py-3">
+            <span className="mr-1 text-xs font-semibold text-gray-600">Keterangan mapel:</span>
+            {mapelLegend.map((mapel) => (
+              <span
+                key={mapel.id}
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset ${mapelColorById.get(mapel.id)}`}
+              >
+                <span className="font-bold">●</span>
+                {mapel.nama}
+              </span>
+            ))}
+          </div>
+        )}
+
       {/* Tabel Daftar Kelas */}
       <div className="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden">
         {createSuccess && <p role="status" className="border-b border-green-100 bg-green-50 p-4 text-sm text-green-700">{createSuccess}</p>}
@@ -203,6 +259,8 @@ export default function DaftarKelas() {
                 const jumlahSiswa = kelas.kelas_siswa?.length ?? 0;
                 const isFull = jumlahSiswa >= KAPASITAS_KELAS;
                 const percentage = Math.min((jumlahSiswa / KAPASITAS_KELAS) * 100, 100);
+                const tentorAssignments = [...(kelas.kelas_tentor ?? [])]
+                  .sort((a, b) => compareMapel(getAssignmentMapel(a), getAssignmentMapel(b)));
                 
                 return (
                   <tr key={kelas.id} className="hover:bg-gray-50 transition group">
@@ -226,7 +284,30 @@ export default function DaftarKelas() {
                         </div>
                       </div>
                     </td>
-                    <td className="p-4 text-sm text-gray-600">{getWaliKelas(kelas)}</td>
+                    <td className="p-4">
+                      <div className="flex flex-wrap gap-1.5">
+                        {tentorAssignments.length === 0 ? (
+                          <span className="text-sm text-gray-500">-</span>
+                        ) : tentorAssignments.map((assignment) => {
+                          const mapel = getAssignmentMapel(assignment);
+                          const tentorProfile = Array.isArray(assignment.tentor_profile)
+                            ? assignment.tentor_profile[0]
+                            : assignment.tentor_profile;
+                          const colorClass = mapelColorById.get(mapel.id)
+                            ?? 'bg-gray-100 text-gray-700 ring-gray-200';
+
+                          return (
+                            <span
+                              key={assignment.id}
+                              title={mapel.nama}
+                              className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${colorClass}`}
+                            >
+                              {tentorProfile?.nama ?? 'Tentor'}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </td>
                     <td className="p-4 text-sm font-semibold text-gray-700 whitespace-nowrap">
                       {new Intl.NumberFormat('id-ID', {
                         style: 'currency',
