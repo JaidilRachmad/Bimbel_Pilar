@@ -30,8 +30,8 @@ import {
   X,
 } from 'lucide-react'
 import { formatGradeValue, parseGradeInput } from '../../utils/gradeUtils'
+import { groupKelasTentorAssignments, sameMapelName } from '../../utils/tentorMapelUtils'
 
-const MAPEL_TABS = ['Matematika', 'IPA', 'Bahasa Indonesia', 'Bahasa Inggris']
 const EMPTY_SESSION = {
   materi: '',
   tanggal: '',
@@ -80,7 +80,7 @@ export default function DashboardTentor() {
   const [loadingKelas, setLoadingKelas] = useState(true)
   const [kelasError, setKelasError] = useState('')
   const [selectedKelas, setSelectedKelas] = useState(null)
-  const [activeTab, setActiveTab] = useState(MAPEL_TABS[0])
+  const [activeTab, setActiveTab] = useState('')
   const [sessions, setSessions] = useState([])
   const [loadingSessions, setLoadingSessions] = useState(false)
   const [sessionError, setSessionError] = useState('')
@@ -114,7 +114,7 @@ export default function DashboardTentor() {
     let active = true
     getKelasMy()
       .then((assignments) => {
-        if (active) setKelasList(assignments.filter((assignment) => assignment.kelas))
+        if (active) setKelasList(groupKelasTentorAssignments(assignments || []))
       })
       .catch((error) => {
         if (active) setKelasError(getErrorMessage(error, 'Gagal memuat kelas yang diampu.'))
@@ -129,6 +129,7 @@ export default function DashboardTentor() {
 
   useEffect(() => {
     if (!selectedKelas) return undefined
+    if (!activeTab) return undefined
     let active = true
 
     async function loadSessions() {
@@ -141,7 +142,7 @@ export default function DashboardTentor() {
           kelas_id: selectedKelas.kelas_id,
           limit: 10,
         })
-        visibleSessions = allSessions.filter((session) => session.mata_pelajaran === activeTab)
+        visibleSessions = allSessions.filter((session) => sameMapelName(session.mata_pelajaran, activeTab))
         if (active) setSessions(visibleSessions)
       } catch (error) {
         if (active) setSessionError(getErrorMessage(error, 'Gagal memuat jadwal sesi.'))
@@ -238,7 +239,7 @@ export default function DashboardTentor() {
       })
       allSessions.push(...nextPage.data)
     }
-    setSessions(allSessions.filter((session) => session.mata_pelajaran === activeTab))
+    setSessions(allSessions.filter((session) => sameMapelName(session.mata_pelajaran, activeTab)))
   }
 
   const openCreateSession = () => {
@@ -446,8 +447,22 @@ export default function DashboardTentor() {
   const backToClasses = () => {
     setSelectedKelas(null)
     setSessions([])
+    setLoadingSessions(false)
+    setLoadingGradeProgress(false)
     setExpandedSessionId(null)
-    setActiveTab(MAPEL_TABS[0])
+    setActiveTab('')
+    setSessionError('')
+    setGradeProgressError('')
+    setShowSessionForm(false)
+  }
+
+  const openClass = (item) => {
+    setSelectedKelas(item)
+    setActiveTab(item.mapelTabs[0]?.nama || '')
+    setSessions([])
+    setExpandedSessionId(null)
+    setSessionError('')
+    setGradeProgressError('')
   }
 
   const renderSessionForm = () => !showSessionForm ? null : (
@@ -611,12 +626,19 @@ export default function DashboardTentor() {
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {kelasList.map((item) => (
-            <button key={item.id} type="button" onClick={() => setSelectedKelas(item)} className="group rounded-3xl border border-slate-200 bg-white p-6 text-left shadow-sm transition hover:-translate-y-1 hover:border-blue-300 hover:shadow-lg focus:outline-none focus:ring-4 focus:ring-blue-100">
+            <button key={item.kelas_id} type="button" onClick={() => openClass(item)} className="group rounded-3xl border border-slate-200 bg-white p-6 text-left shadow-sm transition hover:-translate-y-1 hover:border-blue-300 hover:shadow-lg focus:outline-none focus:ring-4 focus:ring-blue-100">
               <div className="flex items-start justify-between">
                 <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-700"><School className="h-6 w-6" /></span>
                 <ChevronRight className="h-5 w-5 text-slate-400 transition group-hover:translate-x-1 group-hover:text-blue-700" />
               </div>
               <h2 className="mt-5 text-lg font-bold text-slate-900">{item.kelas.nama_kelas}</h2>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {item.mapelTabs.length > 0 ? item.mapelTabs.map((mapel) => (
+                  <span key={mapel.id} className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">{mapel.nama}</span>
+                )) : (
+                  <span className="text-xs text-slate-500">Belum ada mapel ditugaskan</span>
+                )}
+              </div>
               <div className="mt-4 flex items-center justify-between text-sm">
                 <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">{item.kelas.jenjang || 'Kelas'}</span>
                 <span className="inline-flex items-center gap-1.5 font-medium text-slate-500"><Users className="h-4 w-4" />{item.kelas.kelas_siswa?.length || 0} siswa</span>
@@ -641,22 +663,28 @@ export default function DashboardTentor() {
       <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
         <div className="border-b border-slate-200 bg-slate-50/70 px-5 pt-4 sm:px-7">
           <div className="flex gap-7 overflow-x-auto">
-            {MAPEL_TABS.map((mapel) => (
-              <button key={mapel} onClick={() => { setActiveTab(mapel); setExpandedSessionId(null) }} className={`whitespace-nowrap border-b-2 px-1 pb-3 pt-1 text-sm font-semibold transition ${activeTab === mapel ? 'border-blue-700 text-blue-800' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>{mapel}</button>
-            ))}
+            {selectedKelas.mapelTabs.length > 0 ? selectedKelas.mapelTabs.map((mapel) => (
+              <button key={mapel.id} onClick={() => { setActiveTab(mapel.nama); setExpandedSessionId(null) }} className={`whitespace-nowrap border-b-2 px-1 pb-3 pt-1 text-sm font-semibold transition ${activeTab === mapel.nama ? 'border-blue-700 text-blue-800' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>{mapel.nama}</button>
+            )) : (
+              <p className="py-1 pb-3 text-sm text-slate-500">Belum ada mapel yang ditugaskan untuk kelas ini.</p>
+            )}
           </div>
         </div>
         <div className="p-5 sm:p-7">
           <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 className="text-lg font-bold text-slate-900">Jadwal sesi {activeTab}</h2>
-              <p className="mt-1 text-sm text-slate-500">{sessions.length} sesi terjadwal</p>
+              <h2 className="text-lg font-bold text-slate-900">{activeTab ? `Jadwal sesi ${activeTab}` : 'Mapel belum ditugaskan'}</h2>
+              {activeTab && <p className="mt-1 text-sm text-slate-500">{sessions.length} sesi terjadwal</p>}
             </div>
-            <button onClick={openCreateSession} className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-blue-800"><CalendarPlus className="h-4 w-4" />Tambah sesi</button>
+            {activeTab && <button onClick={openCreateSession} className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-blue-800"><CalendarPlus className="h-4 w-4" />Tambah sesi</button>}
           </div>
           {sessionError && <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{sessionError}</div>}
           {gradeProgressError && <div role="alert" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">Progres input nilai tidak dapat dimuat: {gradeProgressError}</div>}
-          {loadingSessions ? (
+          {selectedKelas.mapelTabs.length === 0 ? (
+            <div className="rounded-3xl border border-dashed border-slate-300 bg-slate-50/70 px-6 py-14 text-center text-sm text-slate-500">
+              Hubungi admin untuk mendapatkan penugasan mapel.
+            </div>
+          ) : loadingSessions ? (
             <div className="flex items-center justify-center gap-2 py-16 text-sm text-slate-500"><LoaderCircle className="h-5 w-5 animate-spin text-blue-700" />Memuat jadwal...</div>
           ) : sessions.length === 0 ? (
             <div className="rounded-3xl border border-dashed border-slate-300 bg-slate-50/70 px-6 py-14 text-center">
