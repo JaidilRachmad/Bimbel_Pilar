@@ -202,8 +202,8 @@ export default function ManajemenSpp() {
 
   return (
     <DashboardLayout>
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">Manajemen SPP</h1>
+      <div className="mb-5 sm:mb-6">
+        <h1 className="text-xl sm:text-2xl font-bold text-gray-900">Manajemen SPP</h1>
         <p className="text-gray-500 mt-1">Kelola tagihan bulanan. Klik pada nama siswa untuk melihat rincian.</p>
       </div>
 
@@ -251,8 +251,83 @@ export default function ManajemenSpp() {
           </div>
         </div>
 
-        {/* TABEL UTAMA */}
-        <div className="overflow-x-auto">
+        {/* TAMPILAN KARTU MOBILE */}
+        <div className="space-y-3 p-3 md:hidden">
+          {isLoading ? (
+            <div className="flex h-40 items-center justify-center">
+              <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+            </div>
+          ) : studentsList.length > 0 ? studentsList.map((siswa) => {
+            const isAllLunas = siswa.tagihan.every((tagihan) => tagihan.status === 'Lunas');
+            const tagihanBulanIni = getCurrentMonthBill(siswa.tagihan);
+            const hasBlockedBill = tagihanBulanIni?.is_blocked === true && tagihanBulanIni.status !== 'Lunas';
+            const isExpanded = expandedStudents[siswa.siswa_id];
+            return (
+              <article key={siswa.siswa_id} className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+                <button
+                  type="button"
+                  onClick={() => toggleStudent(siswa.siswa_id)}
+                  className="flex w-full items-center gap-3 p-4 text-left"
+                >
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-600">
+                    <User className="h-5 w-5" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-bold text-gray-900">{siswa.nama}</p>
+                    <p className="mt-0.5 text-xs text-gray-500">{siswa.kelas} · {siswa.tagihan.length} bulan</p>
+                  </div>
+                  {isExpanded ? <ChevronDown className="h-5 w-5 text-gray-400" /> : <ChevronRight className="h-5 w-5 text-gray-400" />}
+                </button>
+                <div className="flex items-center justify-between border-t border-gray-100 px-4 py-3">
+                  <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${isAllLunas ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                    {isAllLunas ? 'Semua Lunas' : 'Ada Tunggakan'}
+                  </span>
+                  {hasBlockedBill && (
+                    <button type="button" onClick={() => handleBukaBlokir(siswa)} className="flex items-center gap-1 rounded-lg bg-orange-100 px-2.5 py-1.5 text-xs font-bold text-orange-700">
+                      <Unlock className="h-3.5 w-3.5" /> Buka Blokir
+                    </button>
+                  )}
+                </div>
+                {isExpanded && (
+                  <div className="space-y-2 border-t border-gray-100 bg-gray-50 p-3">
+                    {siswa.tagihan.map((tagihan) => (
+                      <div key={tagihan.id} className="rounded-lg border border-gray-200 bg-white p-3">
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <p className="text-sm font-bold text-gray-900">{new Date(tagihan.tahun, tagihan.bulan - 1).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}</p>
+                            <p className="mt-1 text-sm font-semibold text-gray-700">Rp {(tagihan.nominal || 0).toLocaleString('id-ID')}</p>
+                          </div>
+                          <span className={`rounded-full px-2 py-1 text-[10px] font-bold ${tagihan.status === 'Lunas' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                            {tagihan.status}
+                          </span>
+                        </div>
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          {tagihan.status !== 'Lunas' && (
+                            <>
+                              <select value={tagihan.metode_pembayaran} onChange={(event) => handleMetodeChange(tagihan.id, event.target.value)} className="flex-1 rounded-lg border border-gray-200 px-2 py-2 text-xs">
+                                <option value="Transfer">Transfer</option>
+                                <option value="Tunai">Tunai</option>
+                                <option value="QRIS">QRIS</option>
+                              </select>
+                              <button type="button" onClick={() => handleTandaiLunas(tagihan)} className="rounded-lg bg-green-600 px-3 py-2 text-xs font-bold text-white">Lunas</button>
+                            </>
+                          )}
+                          <button type="button" onClick={() => handleOpenEdit(tagihan)} className="rounded-lg border border-gray-200 p-2 text-blue-600" aria-label="Edit tagihan"><Edit className="h-4 w-4" /></button>
+                          <button type="button" onClick={() => handleHapus(tagihan.id)} className="rounded-lg border border-gray-200 p-2 text-red-600" aria-label="Hapus tagihan"><Trash2 className="h-4 w-4" /></button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </article>
+            );
+          }) : (
+            <p className="p-8 text-center text-sm text-gray-500">Tidak ada data SPP ditemukan.</p>
+          )}
+        </div>
+
+        {/* TABEL UTAMA DESKTOP */}
+        <div className="hidden overflow-x-auto md:block">
           {isLoading ? (
             <div className="flex justify-center items-center h-40">
               <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />

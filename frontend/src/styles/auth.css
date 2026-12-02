@@ -79,3 +79,24 @@
   text-decoration: none;
 }
 .switch-link:hover { text-decoration: underline; }
+
+@media (max-width: 420px) {
+  .auth-page {
+    justify-content: flex-start;
+    gap: 12px;
+    padding: 16px 12px 20px;
+  }
+  .auth-card {
+    margin: auto 0;
+    padding: 24px 20px;
+  }
+  .auth-logo {
+    margin-bottom: 14px;
+  }
+  .auth-subtitle {
+    margin-bottom: 18px;
+  }
+  .auth-footer-links {
+    gap: 10px;
+  }
+}

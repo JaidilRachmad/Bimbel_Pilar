@@ -48,12 +48,12 @@ const handleHargaChange = (event) => {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4" role="presentation">
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/60 p-3 sm:p-4" role="presentation">
       <section
         role="dialog"
         aria-modal="true"
         aria-labelledby="add-kelas-title"
-        className="w-full max-w-lg rounded-2xl border border-indigo-100 bg-white p-6 shadow-2xl"
+        className="my-auto max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-indigo-100 bg-white p-4 shadow-2xl sm:p-6"
       >
         <div className="mb-6 flex items-start justify-between">
           <div>
