@@ -12,18 +12,20 @@ export default function AddSiswaCard({
   submitting,
   error,
 }) {
+  const initialPhone = String(initialData?.no_telp ?? '').replace(/\D/g, '').slice(10, 13)
   const [form, setForm] = useState({
     nama: initialData?.nama ?? '',
-    noTelp: initialData?.no_telp ?? '',
+    noTelp: initialPhone,
     extraField: initialData?.extraField ?? '',
     kelasId: initialData?.kelas?.id ?? '',
     tanggalMulaiBelajar: initialData?.tanggal_mulai_belajar ?? '',
     paket: initialData?.paket ?? '',
     metodePembayaran: '',
   })
+  const validPhone = /^08\d{8,11}$/.test(form.noTelp)
   const hasChanges = mode === 'edit' && (
     form.nama.trim() !== (initialData?.nama ?? '').trim()
-    || form.noTelp.trim() !== (initialData?.no_telp ?? '').trim()
+    || form.noTelp !== initialPhone
     || form.extraField.trim() !== (initialData?.extraField ?? '').trim()
     || form.kelasId !== (initialData?.kelas?.id ?? '')
     || form.tanggalMulaiBelajar !== (initialData?.tanggal_mulai_belajar ?? '')
@@ -39,33 +41,40 @@ export default function AddSiswaCard({
 
   const updateField = (event) => {
     const { name, value } = event.target
+    if (name === 'noTelp') {
+      const phone = value.replace(/\D/g, '').slice(10, 13)
+      if (phone && !/^0(?:8\d*)?$/.test(phone)) return
+      setForm((current) => ({ ...current, noTelp: phone }))
+      return
+    }
     setForm((current) => ({ ...current, [name]: value }))
   }
 
   const handleSubmit = (event) => {
-  event.preventDefault()
+    event.preventDefault()
+    if (!validPhone) return
 
-  const profileChanged = mode === 'create' || (
-    form.nama.trim() !== (initialData?.nama ?? '').trim()
-    || form.noTelp.trim() !== (initialData?.no_telp ?? '').trim()
-    || form.extraField.trim() !== (initialData?.extraField ?? '').trim()
-  )
-  const kelasChanged = mode === 'create'
-    || form.kelasId !== (initialData?.kelas?.id ?? '')
+    const profileChanged = mode === 'create' || (
+      form.nama.trim() !== (initialData?.nama ?? '').trim()
+      || form.noTelp !== initialPhone
+      || form.extraField.trim() !== (initialData?.extraField ?? '').trim()
+    )
+    const kelasChanged = mode === 'create'
+      || form.kelasId !== (initialData?.kelas?.id ?? '')
 
-  onSubmit({
-    role: 'siswa',
-    nama: form.nama.trim(),
-    noTelp: form.noTelp.trim(),
-    extraField: form.extraField.trim(),
-    kelasId: form.kelasId,
-    tanggalMulaiBelajar: form.tanggalMulaiBelajar,
-    paket: form.paket,
-    metodePembayaran: form.paket === 'Tahunan' ? form.metodePembayaran : '',
-    _profileChanged: profileChanged,
-    _kelasChanged: kelasChanged,
-  })
-}
+    onSubmit({
+      role: 'siswa',
+      nama: form.nama.trim(),
+      noTelp: form.noTelp.trim(),
+      extraField: form.extraField.trim(),
+      kelasId: form.kelasId,
+      tanggalMulaiBelajar: form.tanggalMulaiBelajar,
+      paket: form.paket,
+      metodePembayaran: form.paket === 'Tahunan' ? form.metodePembayaran : '',
+      _profileChanged: profileChanged,
+      _kelasChanged: kelasChanged,
+    })
+  }
 
   return (
     <form onSubmit={handleSubmit} className="rounded-2xl border border-orange-100 bg-white p-6 shadow-sm">
@@ -91,7 +100,24 @@ export default function AddSiswaCard({
         </label>
         <label className="block text-sm font-medium text-gray-700">
           Nomor telepon
-          <input name="noTelp" value={form.noTelp} onChange={updateField} required maxLength={30} type="tel" autoComplete="tel" className="mt-1.5 w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100" />
+          <input
+            name="noTelp"
+            value={form.noTelp}
+            onChange={updateField}
+            required
+            maxLength={13}
+            pattern="08[0-9]{8,11}"
+            title="Nomor telepon harus diawali 08 dan terdiri dari 10–13 digit."
+            type="tel"
+            inputMode="numeric"
+            autoComplete="tel"
+            className="mt-1.5 w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100"
+          />
+          {!validPhone && form.noTelp && (
+            <span className="mt-1 block text-xs text-red-600">
+              Nomor telepon harus diawali 08 dan terdiri dari 10–13 digit.
+            </span>
+          )}
         </label>
         <label className="block text-sm font-medium text-gray-700">
           Nama orang tua / wali
@@ -149,7 +175,7 @@ export default function AddSiswaCard({
       )}
       {error && <p role="alert" className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       <div className="mt-6 flex justify-end">
-        <button type="submit" disabled={submitting || (mode === 'edit' ? !hasChanges : (kelasLoading || kelasList.length === 0 || Boolean(kelasError) || !form.tanggalMulaiBelajar || !form.paket || (form.paket === 'Tahunan' && !form.metodePembayaran)))} className="rounded-lg bg-orange-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-60">
+        <button type="submit" disabled={submitting || !validPhone || (mode === 'edit' ? !hasChanges : (kelasLoading || kelasList.length === 0 || Boolean(kelasError) || !form.tanggalMulaiBelajar || !form.paket || (form.paket === 'Tahunan' && !form.metodePembayaran)))} className="rounded-lg bg-orange-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-60">
           {submitting ? (mode === 'edit' ? 'Menyimpan...' : 'Membuat akun...') : (mode === 'edit' ? 'Simpan perubahan' : 'Buat akun siswa')}
         </button>
       </div>
