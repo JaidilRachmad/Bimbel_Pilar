@@ -5,7 +5,7 @@ const AppError = require("../utils/AppError");
 const { asyncHandler, sendSuccess } = require("../utils/http");
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const ALLOWED_QUERY_KEYS = Object.freeze(["page", "limit", "kelas_id", "tentor_id"]);
+const ALLOWED_QUERY_KEYS = Object.freeze(["page", "limit", "kelas_id", "tentor_id", "mapel_id"]);
 const PAGINATION = Object.freeze({ defaultLimit: 10, maxLimit: 100 });
 
 function assertValid(errors) {
@@ -38,9 +38,14 @@ function validateBody(body) {
     if (!UUID_PATTERN.test(body.tentor_id || "")) {
         errors.push("tentor_id wajib diisi dan harus berformat UUID yang valid");
     }
+    if (body.mapel_id !== undefined && body.mapel_id !== null && !UUID_PATTERN.test(body.mapel_id)) {
+        errors.push("mapel_id harus berformat UUID yang valid atau null");
+    }
 
     assertValid(errors);
-    return { kelas_id: body.kelas_id, tentor_id: body.tentor_id };
+    const result = { kelas_id: body.kelas_id, tentor_id: body.tentor_id };
+    if (body.mapel_id !== undefined) result.mapel_id = body.mapel_id;
+    return result;
 }
 
 function validateListQuery(query) {
@@ -70,8 +75,14 @@ function validateListQuery(query) {
         tentor_id = query.tentor_id;
     }
 
+    let mapel_id;
+    if (query.mapel_id !== undefined) {
+        if (!UUID_PATTERN.test(query.mapel_id)) errors.push("Filter mapel_id tidak valid");
+        mapel_id = query.mapel_id;
+    }
+
     assertValid(errors);
-    return { page, limit, kelas_id, tentor_id };
+    return { page, limit, kelas_id, tentor_id, mapel_id };
 }
 
 const KelasTentorController = {
@@ -82,6 +93,11 @@ const KelasTentorController = {
 
     getMine: asyncHandler(async (req, res) => {
         const data = await KelasTentorModel.getByTentorId(req.user.id);
+        return sendSuccess(res, 200, { data });
+    }),
+
+    getMapelOptions: asyncHandler(async (req, res) => {
+        const data = await KelasTentorModel.getMapelOptions();
         return sendSuccess(res, 200, { data });
     }),
 
