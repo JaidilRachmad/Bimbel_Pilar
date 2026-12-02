@@ -76,12 +76,12 @@ class KelasModel {
                     siswa_id,
                     siswa_profile:siswa_id (id, nama)
                 ),
-                kelas_tentor (
+                kelas_tentor:kelas_tentor!kelas_tentor_kelas_id_fkey (
                     id,
                     tentor_id,
                     mapel_id,
-                    tentor_profile:tentor_id (id, nama),
-                    mapel:mapel_id (id, nama)
+                    tentor_profile:tentor_profile!kelas_tentor_tentor_id_fkey (id, nama),
+                    mapel:mata_pelajaran!kelas_tentor_mapel_id_fkey (id, nama)
                 )
             `, { count: "exact" });
 
@@ -102,7 +102,7 @@ class KelasModel {
                 kelas_siswa (
                     id,
                     siswa_id,
-                    siswa_profile:siswa_id (id, nama)
+                    siswa_profile:siswa_profile (id, nama)
                 ),
                 kelas_tentor (
                     id,
