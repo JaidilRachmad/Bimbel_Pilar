@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import DashboardLayout from '../../layouts/DashboardLayout'
 import { useAuth } from '../../context/AuthContext'
 import { getJadwalSiswa, getLinkUnduhMateri } from '../../services/materiSiswaService'
@@ -62,11 +62,13 @@ async function fetchAllStudentSessions() {
 export default function DashboardSiswa() {
   const { user } = useAuth()
   const [sessions, setSessions] = useState([])
+  const [selectedSubject, setSelectedSubject] = useState('')
   const [referenceTime, setReferenceTime] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [downloadingId, setDownloadingId] = useState(null)
   const [downloadError, setDownloadError] = useState('')
+  const subjectTabRefs = useRef([])
 
   const loadSessions = async () => {
     setLoading(true)
@@ -121,6 +123,25 @@ export default function DashboardSiswa() {
       }
     })
   }, [sessions, referenceTime])
+
+  const activeSubject = subjects.find(({ subject }) => subject === selectedSubject) || subjects[0]
+
+  const handleSubjectTabKeyDown = (event, currentIndex) => {
+    const nextIndex = event.key === 'ArrowRight'
+      ? (currentIndex + 1) % subjects.length
+      : event.key === 'ArrowLeft'
+        ? (currentIndex - 1 + subjects.length) % subjects.length
+        : event.key === 'Home'
+          ? 0
+          : event.key === 'End'
+            ? subjects.length - 1
+            : null
+    if (nextIndex === null) return
+
+    event.preventDefault()
+    setSelectedSubject(subjects[nextIndex].subject)
+    subjectTabRefs.current[nextIndex]?.focus()
+  }
 
   const handleDownload = async (session) => {
     const downloadTab = window.open('about:blank', '_blank')
@@ -286,35 +307,77 @@ export default function DashboardSiswa() {
             </p>
           </div>
         ) : (
-          <div className="space-y-7">
-            {subjects.map(({ subject, sessions: subjectSessions, completed, total, percentage }) => (
-              <section key={subject} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+          <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div className="border-b border-slate-200 px-3 pt-3 sm:px-5 sm:pt-5">
+              <div
+                role="tablist"
+                aria-label="Pilih mata pelajaran"
+                className="grid min-w-0 grid-cols-2 gap-2 pb-3 sm:grid-cols-3 lg:grid-cols-4"
+              >
+                {subjects.map(({ subject, total }, index) => {
+                  const isSelected = activeSubject?.subject === subject
+                  const tabId = `subject-tab-${index}`
+                  return (
+                    <button
+                      key={subject}
+                      ref={(element) => { subjectTabRefs.current[index] = element }}
+                      id={tabId}
+                      type="button"
+                      role="tab"
+                      aria-selected={isSelected}
+                      aria-controls="subject-panel"
+                      tabIndex={isSelected ? 0 : -1}
+                      onClick={() => setSelectedSubject(subject)}
+                      onKeyDown={(event) => handleSubjectTabKeyDown(event, index)}
+                      className={`inline-flex min-h-11 w-full min-w-0 items-center justify-between gap-1 rounded-xl px-2 py-2 text-xs font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 sm:px-3 sm:text-sm ${
+                        isSelected
+                          ? 'bg-blue-700 text-white shadow-sm'
+                          : 'bg-slate-100 text-slate-600 hover:bg-blue-50 hover:text-blue-800'
+                      }`}
+                    >
+                      <span className="min-w-0 whitespace-normal break-words text-left leading-tight">{subject}</span>
+                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${isSelected ? 'bg-white/15 text-white' : 'bg-white text-slate-500'}`}>
+                        {total}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            {activeSubject && (
+              <div
+                id="subject-panel"
+                role="tabpanel"
+                aria-labelledby={`subject-tab-${subjects.findIndex(({ subject }) => subject === activeSubject.subject)}`}
+                className="p-4 sm:p-6"
+              >
                 <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex items-center gap-3">
                     <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-700"><BookOpen className="h-5 w-5" /></span>
-                    <div>
-                      <h3 className="font-bold text-slate-900">{subject}</h3>
+                    <div className="min-w-0">
+                      <h3 className="break-words font-bold text-slate-900">{activeSubject.subject}</h3>
                       <p className="mt-0.5 text-xs text-slate-500">Progres pertemuan</p>
                     </div>
                   </div>
                   <div className="sm:min-w-64 sm:max-w-xs sm:flex-1">
                     <div className="mb-2 flex items-center justify-between gap-3 text-xs">
-                      <span className="font-bold text-slate-700">{completed}/{total} pertemuan</span>
-                      <span className="font-semibold text-blue-700">{percentage}%</span>
+                      <span className="font-bold text-slate-700">{activeSubject.completed}/{activeSubject.total} pertemuan</span>
+                      <span className="font-semibold text-blue-700">{activeSubject.percentage}%</span>
                     </div>
-                    <div className="h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label={`Progres pertemuan ${subject}`} aria-valuenow={percentage} aria-valuemin={0} aria-valuemax={100}>
-                      <div className="h-full rounded-full bg-blue-600 transition-all duration-500" style={{ width: `${percentage}%` }} />
+                    <div className="h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label={`Progres pertemuan ${activeSubject.subject}`} aria-valuenow={activeSubject.percentage} aria-valuemin={0} aria-valuemax={100}>
+                      <div className="h-full rounded-full bg-blue-600 transition-all duration-500" style={{ width: `${activeSubject.percentage}%` }} />
                     </div>
                   </div>
                 </div>
                 <div className="grid gap-4 lg:grid-cols-2">
-                  {subjectSessions.map((session) => {
+                  {activeSubject.sessions.map((session) => {
                     const hasMaterial = Boolean(session.link_materi)
                     const completedSession = isSessionCompleted(session, referenceTime)
                     const timeStart = getJam(session.jam_mulai)
                     const timeEnd = getJam(session.jam_selesai)
                     return (
-                      <article key={session.id} className="rounded-2xl border border-slate-200 bg-slate-50/50 p-5 transition hover:border-blue-200 hover:bg-white hover:shadow-sm">
+                      <article key={session.id} className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4 transition hover:border-blue-200 hover:bg-white hover:shadow-sm sm:p-5">
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex min-w-0 items-start gap-3">
                             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-50 text-slate-600"><FileText className="h-5 w-5" /></span>
@@ -348,9 +411,9 @@ export default function DashboardSiswa() {
                     )
                   })}
                 </div>
-              </section>
-            ))}
-          </div>
+              </div>
+            )}
+          </section>
         )}
       </div>
       <SppWarning /> 
