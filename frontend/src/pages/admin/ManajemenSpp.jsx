@@ -6,6 +6,8 @@ import {
   Trash2, Edit, Search, Filter, ChevronDown, ChevronRight, User, X, Unlock
 } from 'lucide-react';
 
+const PAGE_SIZE = 10;
+
 const getCurrentMonthBill = (tagihan) => {
   const today = new Date();
   return tagihan.find((item) =>
@@ -22,6 +24,7 @@ export default function ManajemenSpp() {
   const [searchQuery, setSearchQuery] = useState('');
   const [filterKelas, setFilterKelas] = useState('Semua Kelas');
   const [filterStatus, setFilterStatus] = useState('Semua Status');
+  const [page, setPage] = useState(1);
   const [expandedStudents, setExpandedStudents] = useState({});
 
   // State untuk Edit Modal
@@ -198,6 +201,12 @@ export default function ManajemenSpp() {
   }, {});
 
   const studentsList = Object.values(groupedByStudent);
+  const totalPages = Math.ceil(studentsList.length / PAGE_SIZE);
+  const currentPage = Math.min(page, Math.max(totalPages, 1));
+  const visibleStudents = studentsList.slice(
+    (currentPage - 1) * PAGE_SIZE,
+    currentPage * PAGE_SIZE,
+  );
   const uniqueKelas = ['Semua Kelas', ...new Set(dataSpp.map(item => item.kelas_name))];
 
   return (
@@ -217,7 +226,10 @@ export default function ManajemenSpp() {
               type="text" 
               placeholder="Cari nama siswa..." 
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setPage(1);
+              }}
               className="w-full pl-10 pr-4 py-2.5 bg-white border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none"
             />
           </div>
@@ -226,7 +238,10 @@ export default function ManajemenSpp() {
             <div className="relative w-1/2 md:w-auto">
               <select 
                 value={filterKelas}
-                onChange={(e) => setFilterKelas(e.target.value)}
+                onChange={(e) => {
+                  setFilterKelas(e.target.value);
+                  setPage(1);
+                }}
                 className="w-full appearance-none pl-4 pr-10 py-2.5 bg-white border border-gray-300 rounded-xl text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer"
               >
                 {uniqueKelas.map((kelas, idx) => (
@@ -239,7 +254,10 @@ export default function ManajemenSpp() {
             <div className="relative w-1/2 md:w-auto">
               <select 
                 value={filterStatus}
-                onChange={(e) => setFilterStatus(e.target.value)}
+                onChange={(e) => {
+                  setFilterStatus(e.target.value);
+                  setPage(1);
+                }}
                 className="w-full appearance-none pl-4 pr-10 py-2.5 bg-white border border-gray-300 rounded-xl text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer"
               >
                 <option value="Semua Status">Semua Status</option>
@@ -344,7 +362,7 @@ export default function ManajemenSpp() {
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {studentsList.length > 0 ? (
-                  studentsList.map((siswa) => {
+                  visibleStudents.map((siswa) => {
                     const isExpanded = expandedStudents[siswa.siswa_id];
                     const isAllLunas = siswa.tagihan.every(t => t.status === 'Lunas');
                     const tagihanBulanIni = getCurrentMonthBill(siswa.tagihan);
@@ -505,8 +523,35 @@ export default function ManajemenSpp() {
           )}
         </div>
         
-        <div className="p-4 border-t border-gray-100 flex justify-between items-center text-sm text-gray-500 bg-gray-50">
-          <span>Total {studentsList.length} Siswa</span>
+        <div className="p-4 border-t border-gray-100 flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-center text-sm text-gray-500 bg-gray-50">
+          <span>
+            {studentsList.length === 0
+              ? 'Menampilkan 0 siswa'
+              : `Menampilkan ${(currentPage - 1) * PAGE_SIZE + 1}-${Math.min(currentPage * PAGE_SIZE, studentsList.length)} dari ${studentsList.length} siswa`}
+          </span>
+          <div className="flex items-center gap-2 self-end sm:self-auto">
+            <button
+              type="button"
+              onClick={() => setPage(currentPage - 1)}
+              disabled={isLoading || currentPage <= 1}
+              aria-label="Halaman sebelumnya"
+              className="px-3 py-1 border border-gray-200 rounded hover:bg-white disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Prev
+            </button>
+            <span className="min-w-12 text-center font-semibold text-gray-700">
+              {totalPages ? `${currentPage} / ${totalPages}` : '0'}
+            </span>
+            <button
+              type="button"
+              onClick={() => setPage(currentPage + 1)}
+              disabled={isLoading || currentPage >= totalPages}
+              aria-label="Halaman berikutnya"
+              className="px-3 py-1 border border-gray-200 rounded hover:bg-white disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Next
+            </button>
+          </div>
         </div>
       </div>
 

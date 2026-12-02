@@ -221,7 +221,7 @@ export default function DaftarKelas() {
               title="Ubah urutan kelas"
               className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-200 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50 transition disabled:opacity-50"
             >
-              <Filter className="w-4 h-4" /> Urutkan: {sortOrder === 'asc' ? 'Ascending (6 → 9)' : 'Descending (9 → 6)'}
+              <Filter className="w-4 h-4" /> Urutkan: {sortOrder === 'asc' ? 'Ascending (SD → SMP)' : 'Descending (SMP → SD)'}
             </button>
           </div>
           
