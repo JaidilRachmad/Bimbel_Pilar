@@ -11,7 +11,7 @@ export default function AddTentorCard({
   submitting,
   error,
 }) {
-  const initialPhone = String(initialData?.no_telp ?? '').replace(/\D/g, '').slice(0, 13)
+  const initialPhone = String(initialData?.no_telp ?? '').replace(/\D/g, '').slice(10, 13)
   const [form, setForm] = useState({
     nama: initialData?.nama ?? '',
     noTelp: initialPhone,
@@ -28,7 +28,7 @@ export default function AddTentorCard({
   const updateField = (event) => {
     const { name, value } = event.target
     if (name === 'noTelp') {
-      const phone = value.replace(/\D/g, '').slice(0, 13)
+      const phone = value.replace(/\D/g, '').slice(10, 13)
       if (phone.length === 1 && phone !== '0') return
       if (phone.length > 1 && !phone.startsWith('08')) return
       setForm((current) => ({ ...current, noTelp: phone }))
