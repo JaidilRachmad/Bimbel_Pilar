@@ -42,7 +42,7 @@ export default function DashboardLayout({ children }) {
       )}
 
       <div className="flex-1 flex flex-col h-full overflow-hidden">
-        <header className="h-20 bg-white border-b border-gray-200 flex items-center justify-between px-8 shrink-0">
+        <header className="h-16 sm:h-20 bg-white border-b border-gray-200 flex items-center justify-between px-3 sm:px-6 lg:px-8 shrink-0">
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -65,18 +65,18 @@ export default function DashboardLayout({ children }) {
               </button>
             )}
           </div>
-          <div className="ml-auto flex items-center gap-6">
-              <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold ${avatarClass}`}>
+          <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-4">
+              <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-bold sm:h-10 sm:w-10 ${avatarClass}`}>
                 <User className="w-5 h-5" />
               </div>
-              <div>
-                <p className="text-sm font-bold text-gray-800">{name}</p>
-                <p className="text-xs text-gray-500">{detail}</p>
+              <div className="min-w-0">
+                <p className="max-w-28 truncate text-sm font-bold text-gray-800 sm:max-w-48">{name}</p>
+                <p className="hidden text-xs text-gray-500 sm:block">{detail}</p>
               </div>
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-8">
+        <main className="flex-1 overflow-y-auto px-3 py-4 sm:px-6 sm:py-6 lg:p-8">
           {children}
         </main>
       </div>

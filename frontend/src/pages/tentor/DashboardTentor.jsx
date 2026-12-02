@@ -466,8 +466,8 @@ export default function DashboardTentor() {
   }
 
   const renderSessionForm = () => !showSessionForm ? null : (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm">
-      <form onSubmit={saveSession} className="w-full max-w-xl overflow-hidden rounded-3xl bg-white shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/50 p-3 backdrop-blur-sm sm:p-4">
+      <form onSubmit={saveSession} className="my-auto max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white shadow-2xl sm:rounded-3xl">
         <div className="flex items-start justify-between bg-gradient-to-r from-blue-700 to-indigo-700 px-6 py-5 text-white">
           <div>
             <p className="text-xs font-semibold uppercase tracking-widest text-blue-100">{activeTab}</p>
@@ -477,7 +477,7 @@ export default function DashboardTentor() {
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="space-y-4 p-6">
+        <div className="space-y-4 p-4 sm:p-6">
           <div>
             <label htmlFor="session-topic" className="mb-1.5 block text-sm font-semibold text-slate-700">Topik sesi</label>
             <input id="session-topic" autoFocus value={sessionForm.materi} onChange={(event) => setSessionForm({ ...sessionForm, materi: event.target.value })} placeholder="Contoh: Persamaan linear" className={inputClass} />
@@ -498,7 +498,7 @@ export default function DashboardTentor() {
           </div>
           {sessionFormError && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{sessionFormError}</p>}
         </div>
-        <div className="flex justify-end gap-3 border-t border-slate-100 bg-slate-50 px-6 py-4">
+        <div className="sticky bottom-0 flex justify-end gap-3 border-t border-slate-100 bg-slate-50 px-4 py-3 sm:px-6 sm:py-4">
           <button type="button" onClick={() => setShowSessionForm(false)} className="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-200">Batal</button>
           <button disabled={savingSession} className="inline-flex items-center gap-2 rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60">
             {savingSession && <LoaderCircle className="h-4 w-4 animate-spin" />}
@@ -512,17 +512,17 @@ export default function DashboardTentor() {
   const renderGradeModal = () => !sessionForNilai ? null : (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-3 backdrop-blur-sm sm:p-5">
       <div className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
-        <div className="flex items-start justify-between border-b border-slate-100 px-5 py-5 sm:px-7">
-          <div>
+        <div className="flex items-start justify-between border-b border-slate-100 px-4 py-4 sm:px-7 sm:py-5">
+          <div className="min-w-0 pr-3">
             <p className="text-xs font-bold uppercase tracking-widest text-blue-700">{activeTab} · {selectedKelas.kelas.nama_kelas}</p>
-            <h2 className="mt-1 text-xl font-bold text-slate-900">Kelola nilai siswa</h2>
-            <p className="mt-1 text-sm text-slate-500">{sessionForNilai.materi}</p>
+            <h2 className="mt-1 text-lg font-bold text-slate-900 sm:text-xl">Kelola nilai siswa</h2>
+            <p className="mt-1 truncate text-sm text-slate-500">{sessionForNilai.materi}</p>
           </div>
           <button onClick={() => setSessionForNilai(null)} aria-label="Tutup" className="rounded-full p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="h-5 w-5" /></button>
         </div>
-        <div className="overflow-auto p-5 sm:p-7">
-          <div className="mb-5 rounded-2xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-blue-900">
-          Input angka 0–100 atau huruf A–E. Nilai huruf akan dikonversi menjadi angka: A=100, B=90, C=80, D=70, E=60.
+        <div className="overflow-y-auto p-3 sm:p-7">
+          <div className="mb-4 rounded-xl border border-blue-100 bg-blue-50 px-3 py-2.5 text-xs leading-relaxed text-blue-900 sm:mb-5 sm:text-sm">
+            Masukkan angka 0–100 atau huruf A–E. Konversi: A=100, B=90, C=80, D=70, E=60.
           </div>
           {gradeError && <p role="alert" className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{gradeError}</p>}
           {gradeNotice && <p role="status" className="mb-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{gradeNotice}</p>}
@@ -535,7 +535,67 @@ export default function DashboardTentor() {
               <p className="mt-1 text-sm text-slate-500">Daftar siswa akan muncul setelah mereka ditambahkan ke kelas.</p>
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-2xl border border-slate-200">
+            <>
+            <div className="space-y-3 sm:hidden">
+              {gradeRows.map((row) => (
+                <article key={row.siswa_id} className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+                  <div className="mb-3 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate font-bold text-slate-900">{row.nama}</p>
+                      <p className="mt-0.5 text-xs text-slate-500">{row.gradeId ? 'Nilai tersimpan' : 'Belum ada nilai'}</p>
+                    </div>
+                    {row.gradeId && (
+                      <button
+                        type="button"
+                        disabled={savingGradeId === row.siswa_id}
+                        onClick={() => removeGrade(row)}
+                        aria-label={`Hapus nilai ${row.nama}`}
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-red-200 text-red-600 hover:bg-red-50 disabled:opacity-50"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
+                  <label className="mb-1 block text-xs font-bold text-slate-600" htmlFor={`nilai-${row.siswa_id}`}>
+                    Nilai
+                  </label>
+                  <input
+                    id={`nilai-${row.siswa_id}`}
+                    aria-label={`Nilai ${row.nama}`}
+                    type="text"
+                    inputMode="decimal"
+                    value={row.nilai}
+                    onChange={(event) => updateGradeRow(row.siswa_id, 'nilai', event.target.value)}
+                    placeholder="A atau 90"
+                    className="h-12 w-full rounded-xl border-2 border-slate-200 px-3 text-center text-lg font-extrabold text-slate-900 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
+                  />
+                  <label className="mb-1 mt-3 block text-xs font-bold text-slate-600" htmlFor={`keterangan-${row.siswa_id}`}>
+                    Keterangan
+                  </label>
+                  <textarea
+                    id={`keterangan-${row.siswa_id}`}
+                    aria-label={`Keterangan ${row.nama}`}
+                    rows={2}
+                    value={row.keterangan}
+                    onChange={(event) => updateGradeRow(row.siswa_id, 'keterangan', event.target.value)}
+                    placeholder="Catatan perkembangan..."
+                    className="w-full resize-none rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
+                  />
+                  <button
+                    type="button"
+                    disabled={savingGradeId === row.siswa_id}
+                    onClick={() => saveGrade(row)}
+                    className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-blue-700 text-sm font-bold text-white hover:bg-blue-800 disabled:opacity-50"
+                  >
+                    {savingGradeId === row.siswa_id
+                      ? <LoaderCircle className="h-4 w-4 animate-spin" />
+                      : <CheckCircle className="h-4 w-4" />}
+                    {row.gradeId ? 'Simpan nilai' : 'Tambah nilai'}
+                  </button>
+                </article>
+              ))}
+            </div>
+            <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 sm:block">
               <table className="w-full min-w-[690px] text-left text-sm">
                 <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                   <tr><th className="px-4 py-3 font-bold">Nama siswa</th><th className="w-36 px-4 py-3 font-bold">Nilai</th><th className="px-4 py-3 font-bold">Keterangan</th><th className="w-44 px-4 py-3 text-right font-bold">Aksi</th></tr>
@@ -562,6 +622,7 @@ export default function DashboardTentor() {
                 </tbody>
               </table>
             </div>
+            </>
           )}
         </div>
         <div className="flex justify-end border-t border-slate-100 bg-slate-50 px-5 py-4 sm:px-7">
