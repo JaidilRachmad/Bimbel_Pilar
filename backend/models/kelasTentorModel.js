@@ -49,7 +49,7 @@ class KelasTentorModel {
                     kelas_siswa (
                         id,
                         siswa_id,
-                        siswa_profile:siswa_profile (id, nama)
+                        siswa_profile:siswa_id (id, nama)
                     )
                 )
             `)
@@ -110,9 +110,9 @@ class KelasTentorModel {
             .from(TABLE)
             .select(`
                 ${COLUMNS},
-                kelas:kelas!kelas_tentor_kelas_id_fkey (id, nama_kelas, jenjang),
-                tentor:tentor_profile!kelas_tentor_tentor_id_fkey (id, nama, no_telp, alamat),
-                mapel:mata_pelajaran!kelas_tentor_mapel_id_fkey (id, nama)
+                kelas:kelas_id (id, nama_kelas, jenjang),
+                tentor:tentor_id (id, nama, no_telp, alamat),
+                mapel:mapel_id (id, nama)
             `, { count: "exact" });
 
         if (kelas_id) query = query.eq("kelas_id", kelas_id);
@@ -133,9 +133,9 @@ class KelasTentorModel {
             .from(TABLE)
             .select(`
                 ${COLUMNS},
-                kelas:kelas!kelas_tentor_kelas_id_fkey (id, nama_kelas, jenjang),
-                tentor:tentor_profile!kelas_tentor_tentor_id_fkey (id, nama, no_telp, alamat),
-                mapel:mata_pelajaran!kelas_tentor_mapel_id_fkey (id, nama)
+                kelas:kelas_id (id, nama_kelas, jenjang),
+                tentor:tentor_id (id, nama, no_telp, alamat),
+                mapel:mapel_id (id, nama)
             `)
             .eq("id", id)
             .maybeSingle();
