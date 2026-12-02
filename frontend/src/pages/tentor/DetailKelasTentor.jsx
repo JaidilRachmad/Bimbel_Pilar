@@ -19,8 +19,11 @@ import {
   X,
 } from 'lucide-react';
 import { formatGradeValue, parseGradeInput } from '../../utils/gradeUtils';
-
-const MAPEL_TABS = ['Matematika', 'IPA', 'Bahasa Indonesia', 'Bahasa Inggris'];
+import {
+  getAssignedMapels,
+  getAssignmentKelas,
+  sameMapelName,
+} from '../../utils/tentorMapelUtils';
 
 function getErrorMessage(error, fallback) {
   return error.response?.data?.message || error.message || fallback;
@@ -40,9 +43,11 @@ export default function DetailKelasTentor() {
   const navigate = useNavigate();
   const { kelasId } = useParams();
   const [selectedKelas, setSelectedKelas] = useState(null);
-  const [activeTab, setActiveTab] = useState(MAPEL_TABS[0]);
+  const [mapelTabs, setMapelTabs] = useState([]);
+  const [activeTab, setActiveTab] = useState('');
   const [sessions, setSessions] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadedKelasId, setLoadedKelasId] = useState(null);
   const [loadingSessions, setLoadingSessions] = useState(false);
   const [error, setError] = useState('');
   const [sessionForNilai, setSessionForNilai] = useState(null);
@@ -56,31 +61,48 @@ export default function DetailKelasTentor() {
     let active = true;
     getKelasMy()
       .then((assignments) => {
-        const assignment = (assignments || [])
-          .filter((item) => item.kelas)
-          .find((item) => item.kelas_id === kelasId);
+        const kelasAssignments = (assignments || [])
+          .filter((item) => getAssignmentKelas(item)?.id === kelasId);
+        const assignment = kelasAssignments[0];
         if (!active) return;
-        setSelectedKelas(assignment || null);
+        setSessions([]);
+        setLoadingSessions(false);
+        setSelectedKelas(assignment
+          ? { ...assignment, kelas: getAssignmentKelas(assignment) }
+          : null);
+        const assignedMapels = getAssignedMapels(kelasAssignments);
+        setMapelTabs(assignedMapels);
+        setActiveTab(assignedMapels[0]?.nama || '');
         setError(assignment ? '' : 'Kelas tidak ditemukan atau tidak termasuk kelas yang Anda ampu.');
       })
       .catch((requestError) => {
-        if (active) setError(getErrorMessage(requestError, 'Gagal memuat kelas.'));
+        if (active) {
+          setSelectedKelas(null);
+          setMapelTabs([]);
+          setActiveTab('');
+          setSessions([]);
+          setError(getErrorMessage(requestError, 'Gagal memuat kelas.'));
+        }
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active) {
+          setLoadedKelasId(kelasId);
+          setLoading(false);
+        }
       });
     return () => { active = false; };
   }, [kelasId]);
 
   useEffect(() => {
     if (!selectedKelas) return undefined;
+    if (!activeTab) return undefined;
     let active = true;
     setLoadingSessions(true);
     setError('');
     getAllSessions(selectedKelas.kelas_id)
       .then((allSessions) => {
         if (active) {
-          setSessions(allSessions.filter((session) => session.mata_pelajaran === activeTab));
+          setSessions(allSessions.filter((session) => sameMapelName(session.mata_pelajaran, activeTab)));
         }
       })
       .catch((requestError) => {
@@ -282,7 +304,7 @@ export default function DetailKelasTentor() {
 
   return (
     <DashboardLayout>
-      {loading ? (
+      {loading || loadedKelasId !== kelasId ? (
         <div className="flex items-center gap-2 text-sm text-gray-500">
           <LoaderCircle className="h-5 w-5 animate-spin" /> Memuat kelas...
         </div>
@@ -310,22 +332,26 @@ export default function DetailKelasTentor() {
 
           <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
             <div className="flex gap-6 overflow-x-auto border-b border-gray-200 bg-gray-50 px-6 pt-4">
-              {MAPEL_TABS.map((mapel) => (
+              {mapelTabs.length > 0 ? mapelTabs.map((mapel) => (
                 <button
-                  key={mapel}
+                  key={mapel.id}
                   type="button"
-                  onClick={() => setActiveTab(mapel)}
+                  onClick={() => setActiveTab(mapel.nama)}
                   className={`whitespace-nowrap border-b-2 pb-3 text-sm font-semibold ${
-                    activeTab === mapel ? 'border-blue-600 text-blue-700' : 'border-transparent text-gray-500'
+                    activeTab === mapel.nama ? 'border-blue-600 text-blue-700' : 'border-transparent text-gray-500'
                   }`}
                 >
-                  {mapel}
+                  {mapel.nama}
                 </button>
-              ))}
+              )) : <p className="py-1 pb-3 text-sm text-gray-500">Belum ada mapel yang ditugaskan untuk kelas ini.</p>}
             </div>
             <div className="p-6">
               {error && <p role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-              {loadingSessions ? (
+              {mapelTabs.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-gray-300 py-12 text-center text-sm text-gray-500">
+                  Hubungi admin untuk mendapatkan penugasan mapel.
+                </div>
+              ) : loadingSessions ? (
                 <div className="flex items-center justify-center gap-2 py-12 text-sm text-gray-500">
                   <LoaderCircle className="h-5 w-5 animate-spin" /> Memuat sesi...
                 </div>

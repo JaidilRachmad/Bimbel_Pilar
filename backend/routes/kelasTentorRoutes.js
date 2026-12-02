@@ -27,7 +27,7 @@ router.use(authenticateToken, authorizeRoles("admin"));
  * @swagger
  * tags:
  *   - name: Kelas-Tentor
- *     description: Pengaturan penugasan tentor ke satu atau beberapa kelas (khusus Admin)
+ *     description: Pengaturan penugasan tentor ke kelas dan mata pelajaran (khusus Admin)
  * components:
  *   schemas:
  *     KelasTentorInput:
@@ -37,13 +37,14 @@ router.use(authenticateToken, authorizeRoles("admin"));
  *       properties:
  *         kelas_id: { type: string, format: uuid }
  *         tentor_id: { type: string, format: uuid }
+ *         mapel_id: { type: string, format: uuid, nullable: true }
  */
 
 /**
  * @swagger
  * /kelas-tentor:
  *   get:
- *     summary: Daftar penugasan kelas dan tentor dengan pagination
+ *     summary: Daftar penugasan kelas, tentor, dan mata pelajaran dengan pagination
  *     tags: [Kelas-Tentor]
  *     security: [{ bearerAuth: [] }]
  *     parameters:
@@ -51,13 +52,14 @@ router.use(authenticateToken, authorizeRoles("admin"));
  *       - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 100, default: 10 } }
  *       - { in: query, name: kelas_id, schema: { type: string, format: uuid } }
  *       - { in: query, name: tentor_id, schema: { type: string, format: uuid } }
+ *       - { in: query, name: mapel_id, schema: { type: string, format: uuid } }
  *     responses:
  *       200: { description: OK }
  *       400: { description: Query tidak valid }
  *       401: { description: Belum login }
  *       403: { description: Bukan admin }
  *   post:
- *     summary: Menugaskan tentor ke kelas
+ *     summary: Menugaskan tentor ke kelas dan mata pelajaran
  *     tags: [Kelas-Tentor]
  *     security: [{ bearerAuth: [] }]
  *     requestBody:
@@ -71,6 +73,20 @@ router.use(authenticateToken, authorizeRoles("admin"));
  */
 router.get("/", KelasTentorController.getAll);
 router.post("/", KelasTentorController.create);
+
+/**
+ * @swagger
+ * /kelas-tentor/mapel-options:
+ *   get:
+ *     summary: Daftar mata pelajaran untuk pengaturan penugasan tentor
+ *     tags: [Kelas-Tentor]
+ *     security: [{ bearerAuth: [] }]
+ *     responses:
+ *       200: { description: OK }
+ *       401: { description: Belum login }
+ *       403: { description: Bukan admin }
+ */
+router.get("/mapel-options", KelasTentorController.getMapelOptions);
 
 /**
  * @swagger

@@ -4,8 +4,8 @@ const supabase = require("../config/supabaseClient");
 const AppError = require("../utils/AppError");
 
 const TABLE = "kelas_tentor";
-const COLUMNS = "id, kelas_id, tentor_id, created_at";
-const WRITABLE_FIELDS = Object.freeze(["kelas_id", "tentor_id"]);
+const COLUMNS = "id, kelas_id, tentor_id, mapel_id, created_at";
+const WRITABLE_FIELDS = Object.freeze(["kelas_id", "tentor_id", "mapel_id"]);
 const NOT_FOUND = "Relasi kelas dan tentor tidak ditemukan";
 
 function pickWritable(input = {}) {
@@ -20,13 +20,14 @@ function pickWritable(input = {}) {
 class KelasTentorModel {
     static WRITABLE_FIELDS = WRITABLE_FIELDS;
 
-    static async getPaginated({ page, limit, kelas_id, tentor_id }) {
+    static async getPaginated({ page, limit, kelas_id, tentor_id, mapel_id }) {
         const offset = (page - 1) * limit;
         const { rows, total } = await KelasTentorModel.#selectPage({
             offset,
             limit,
             kelas_id,
-            tentor_id
+            tentor_id,
+            mapel_id
         });
 
         return {
@@ -40,6 +41,7 @@ class KelasTentorModel {
             .from(TABLE)
             .select(`
                 ${COLUMNS},
+                mapel:mapel_id (id, nama),
                 kelas:kelas_id (
                     id,
                     nama_kelas,
@@ -58,6 +60,16 @@ class KelasTentorModel {
         return data;
     }
 
+    static async getMapelOptions() {
+        const { data, error } = await supabase
+            .from("mata_pelajaran")
+            .select("id, nama")
+            .order("nama", { ascending: true });
+
+        if (error) throw error;
+        return data;
+    }
+
     static async getById(id) {
         const relation = await KelasTentorModel.#selectById(id);
         if (!relation) throw AppError.notFound(NOT_FOUND);
@@ -66,6 +78,7 @@ class KelasTentorModel {
 
     static async create(input) {
         const payload = pickWritable(input);
+        if (payload.mapel_id === undefined) payload.mapel_id = null;
         await KelasTentorModel.#assertReferences(payload);
         await KelasTentorModel.#assertNotDuplicate(payload);
         return KelasTentorModel.#insert(payload);
@@ -78,7 +91,8 @@ class KelasTentorModel {
         const payload = pickWritable(input);
         const nextPayload = {
             kelas_id: payload.kelas_id ?? current.kelas_id,
-            tentor_id: payload.tentor_id ?? current.tentor_id
+            tentor_id: payload.tentor_id ?? current.tentor_id,
+            mapel_id: payload.mapel_id === undefined ? current.mapel_id : payload.mapel_id
         };
 
         await KelasTentorModel.#assertReferences(nextPayload);
@@ -91,17 +105,19 @@ class KelasTentorModel {
         if (!deleted) throw AppError.notFound(NOT_FOUND);
     }
 
-    static async #selectPage({ offset, limit, kelas_id, tentor_id }) {
+    static async #selectPage({ offset, limit, kelas_id, tentor_id, mapel_id }) {
         let query = supabase
             .from(TABLE)
             .select(`
                 ${COLUMNS},
                 kelas:kelas_id (id, nama_kelas, jenjang),
-                tentor:tentor_id (id, nama, no_telp, alamat)
+                tentor:tentor_id (id, nama, no_telp, alamat),
+                mapel:mapel_id (id, nama)
             `, { count: "exact" });
 
         if (kelas_id) query = query.eq("kelas_id", kelas_id);
         if (tentor_id) query = query.eq("tentor_id", tentor_id);
+        if (mapel_id) query = query.eq("mapel_id", mapel_id);
 
         const { data, error, count } = await query
             .order("created_at", { ascending: false })
@@ -118,7 +134,8 @@ class KelasTentorModel {
             .select(`
                 ${COLUMNS},
                 kelas:kelas_id (id, nama_kelas, jenjang),
-                tentor:tentor_id (id, nama, no_telp, alamat)
+                tentor:tentor_id (id, nama, no_telp, alamat),
+                mapel:mapel_id (id, nama)
             `)
             .eq("id", id)
             .maybeSingle();
@@ -130,7 +147,7 @@ class KelasTentorModel {
     static async #findRawById(id) {
         const { data, error } = await supabase
             .from(TABLE)
-            .select("id, kelas_id, tentor_id")
+            .select("id, kelas_id, tentor_id, mapel_id")
             .eq("id", id)
             .maybeSingle();
 
@@ -138,19 +155,26 @@ class KelasTentorModel {
         return data;
     }
 
-    static async #assertReferences({ kelas_id, tentor_id }) {
-        const [{ data: kelas, error: kelasError }, { data: tentor, error: tentorError }] = await Promise.all([
+    static async #assertReferences({ kelas_id, tentor_id, mapel_id }) {
+        const checks = [
             supabase.from("kelas").select("id").eq("id", kelas_id).maybeSingle(),
             supabase.from("tentor_profile").select("id").eq("id", tentor_id).maybeSingle()
-        ]);
+        ];
+        if (mapel_id) {
+            checks.push(supabase.from("mata_pelajaran").select("id").eq("id", mapel_id).maybeSingle());
+        }
 
-        if (kelasError) throw kelasError;
-        if (tentorError) throw tentorError;
-        if (!kelas) throw AppError.notFound("Kelas yang dipilih tidak ditemukan");
-        if (!tentor) throw AppError.notFound("Tentor yang dipilih tidak ditemukan");
+        const results = await Promise.all(checks);
+        const [kelasResult, tentorResult, mapelResult] = results;
+        if (kelasResult.error) throw kelasResult.error;
+        if (tentorResult.error) throw tentorResult.error;
+        if (!kelasResult.data) throw AppError.notFound("Kelas yang dipilih tidak ditemukan");
+        if (!tentorResult.data) throw AppError.notFound("Tentor yang dipilih tidak ditemukan");
+        if (mapelResult?.error) throw mapelResult.error;
+        if (mapel_id && !mapelResult?.data) throw AppError.notFound("Mata pelajaran yang dipilih tidak ditemukan");
     }
 
-    static async #assertNotDuplicate({ kelas_id, tentor_id }, excludedId) {
+    static async #assertNotDuplicate({ kelas_id, tentor_id, mapel_id }, excludedId) {
         let query = supabase
             .from(TABLE)
             .select("id")
@@ -158,11 +182,13 @@ class KelasTentorModel {
             .eq("tentor_id", tentor_id)
             .limit(1);
 
+        query = mapel_id ? query.eq("mapel_id", mapel_id) : query.is("mapel_id", null);
+
         if (excludedId) query = query.neq("id", excludedId);
 
         const { data, error } = await query.maybeSingle();
         if (error) throw error;
-        if (data) throw AppError.conflict("Tentor tersebut sudah ditugaskan ke kelas ini");
+        if (data) throw AppError.conflict("Penugasan tentor untuk kelas dan mata pelajaran tersebut sudah ada");
     }
 
     static async #insert(payload) {

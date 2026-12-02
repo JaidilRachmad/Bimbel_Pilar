@@ -17,7 +17,6 @@ function pickWritable(input = {}) {
     return out;
 }
 
-// Kunci urut: angka tingkat (6-9), lalu tipe kelas (Intensif < Reguler, sesuai abjad), lalu nama lengkap
 function sortKey(namaKelas = "") {
     const nama = String(namaKelas).trim().toLowerCase();
     const match = nama.match(/\d+/);
@@ -36,14 +35,13 @@ function compareKelas(a, b) {
 
 class KelasModel {
     static WRITABLE_FIELDS = WRITABLE_FIELDS;
-    
-    // ======================= 1. ATURAN BISNIS =======================
+
     static async getPaginated({ page, limit, jenjang, sort = "asc" }) {
         const offset = (page - 1) * limit;
         const { rows, total } = await KelasModel.#selectPage({ offset, limit, jenjang, sort });
         return {
             items: rows,
-            meta: { page, limit, total, total_pages: Math.ceil(total / limit) }, //pagination limit
+            meta: { page, limit, total, total_pages: Math.ceil(total / limit) },
         };
     }
     static async getById(id) {
@@ -68,7 +66,6 @@ class KelasModel {
         if (!deleted) throw AppError.notFound(NOT_FOUND);
     }
 
-    // ======================= 2. AKSES DATABASE =======================
     static async #selectPage({ offset, limit, jenjang, sort }) {
         let query = supabase
             .from(TABLE)
@@ -82,14 +79,14 @@ class KelasModel {
                 kelas_tentor (
                     id,
                     tentor_id,
-                    tentor_profile:tentor_id (id, nama)
+                    mapel_id,
+                    tentor_profile:tentor_id (id, nama),
+                    mapel:mapel_id (id, nama)
                 )
             `, { count: "exact" });
 
         if (jenjang) query = query.eq("jenjang", jenjang);
 
-        // Urutan custom (natural + Intensif/Reguler) tidak bisa lewat ORDER BY SQL,
-        // jadi ambil semua baris lalu urutkan & paginasi di memori (tabel kecil).
         const { data, error } = await query;
         if (error) throw error;
 
@@ -110,7 +107,9 @@ class KelasModel {
                 kelas_tentor (
                     id,
                     tentor_id,
-                    tentor_profile:tentor_id (id, nama)
+                    mapel_id,
+                    tentor_profile:tentor_id (id, nama),
+                    mapel:mapel_id (id, nama)
                 )
             `)
             .eq("id", id)

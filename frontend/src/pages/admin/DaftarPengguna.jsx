@@ -7,27 +7,50 @@ import {
   updateAccessToken,
   updateUserData,
 } from '../../services/userService';
-import { syncTentorKelas } from '../../services/kelasTentorService';
+import { getAllKelasTentor, syncTentorKelas } from '../../services/kelasTentorService';
+import { getKelasOptions, getMapelOptions } from '../../services/kelasService';
 import { getErrorInfo } from '../../services/authService';
 import {
-  UserPlus, Search, Edit, Trash2, Key, Filter, ChevronDown, LoaderCircle, RefreshCw
+  BookOpen, UserPlus, Search, Edit, Trash2, Key, Filter, LoaderCircle, RefreshCw
 } from 'lucide-react';
 import AddUserModal from '../../components/admin/AddUserModal';
 import CreatedTokenModal from '../../components/admin/CreatedTokenModal';
+import KelasMapelModal from '../../components/admin/TentorMapelModal';
+import {
+  getAssignedMapelCounts,
+  getAssignmentMapel,
+} from '../../utils/tentorMapelUtils';
 
-// Ambil angka tingkat dari nama kelas, contoh "Kelas 9A - Unggulan" -> "9"
-const getTingkat = (nama) => nama.match(/\d+/)?.[0] ?? '?';
+const STUDENTS_PER_PAGE = 10;
+
+const getUserKelas = (user) =>
+  user.kelasList?.length ? user.kelasList : (user.kelas ? [user.kelas] : []);
 
 const formatTanggal = (tanggal) =>
   tanggal ? new Date(tanggal).toLocaleDateString('id-ID') : '-';
 
+const toPenugasan = (row) => {
+  const mapel = getAssignmentMapel(row);
+  return {
+    ...row,
+    id: row.id,
+    tentorId: row.tentor_id ?? row.tentor?.id,
+    tentorNama: row.tentor?.nama ?? '',
+    kelasId: row.kelas_id ?? row.kelas?.id,
+    kelasNama: row.kelas?.nama_kelas ?? '',
+    mapelId: mapel?.id,
+    mapelNama: mapel?.nama ?? '',
+  };
+};
+
 export default function DaftarPengguna() {
   const [activeTab, setActiveTab] = useState('tentor'); // 'tentor' atau 'siswa'
   const [searchQuery, setSearchQuery] = useState('');
+  const [kelasFilter, setKelasFilter] = useState('');
   const [users, setUsers] = useState([]);
   const [loadedRequest, setLoadedRequest] = useState('');
   const [error, setError] = useState('');
-  const [openKelas, setOpenKelas] = useState(null);
+  const [page, setPage] = useState(1);
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [createError, setCreateError] = useState('');
@@ -41,9 +64,21 @@ export default function DaftarPengguna() {
   const [deleteError, setDeleteError] = useState('');
   const [editingUser, setEditingUser] = useState(null);
   const [tokenUpdatingUserId, setTokenUpdatingUserId] = useState(null);
+
+  const [penugasan, setPenugasan] = useState([]);
+  const [assignmentLoad, setAssignmentLoad] = useState({ requestKey: '', error: '' });
+  const [mapelTarget, setMapelTarget] = useState(null);
+  const [mapelOptions, setMapelOptions] = useState({ kelasList: [], mapelList: [] });
+  const [mapelLoading, setMapelLoading] = useState(false);
+  const [mapelSaving, setMapelSaving] = useState(false);
+  const [mapelError, setMapelError] = useState('');
+
   const [tokenError, setTokenError] = useState('');
   const requestKey = `${activeTab}:${refreshVersion}`;
   const loading = loadedRequest !== requestKey;
+
+  const isTentor = activeTab === 'tentor';
+  const assignmentsLoading = isTentor && assignmentLoad.requestKey !== requestKey;
 
   // Ambil data sesuai tab yang aktif
   useEffect(() => {
@@ -62,18 +97,47 @@ export default function DaftarPengguna() {
     };
   }, [activeTab, refreshVersion, requestKey]);
 
+  useEffect(() => {
+    if (!isTentor) return;
+    let active = true;
+    getAllKelasTentor()
+      .then((rows) => {
+        if (active) {
+          setPenugasan(rows.map(toPenugasan));
+          setAssignmentLoad({ requestKey, error: '' });
+        }
+      })
+      .catch((err) => active && setAssignmentLoad({
+        requestKey,
+        error: getErrorInfo(err).message,
+      }));
+    return () => { active = false; };
+  }, [isTentor, requestKey]);
+
+  const mengajarByTentor = useMemo(() => {
+    const rowsByTentor = new Map();
+    penugasan.forEach((assignment) => {
+      const tentorId = assignment.tentor_id ?? assignment.tentorId ?? assignment.tentor?.id;
+      if (!tentorId) return;
+      if (!rowsByTentor.has(tentorId)) rowsByTentor.set(tentorId, []);
+      rowsByTentor.get(tentorId).push(assignment);
+    });
+    return new Map(
+      [...rowsByTentor].map(([tentorId, rows]) => [
+        tentorId,
+        getAssignedMapelCounts(rows),
+      ]),
+    );
+  }, [penugasan]);
+
   const handleCreateAccount = async (account) => {
     setSubmitting(true);
     setCreateError('');
 
     try {
-      const { kelasIds = [], ...profileData } = account;
-      const createdAccount = await createAccount(profileData);
+      const createdAccount = await createAccount(account);
       if (!createdAccount?.token_akses_asli) {
         throw new Error('Akun berhasil dikirim, tetapi token tidak diterima dari server.');
-      }
-      if (account.role === 'tentor') {
-        await syncTentorKelas(createdAccount.id, kelasIds);
       }
 
       setAddModalOpen(false);
@@ -81,6 +145,8 @@ export default function DaftarPengguna() {
       setTokenModalDescription('Simpan token akses ini dan berikan kepada pengguna.');
       setCreatedToken(createdAccount.token_akses_asli);
       setActiveTab(account.role);
+      setKelasFilter('');
+      setPage(1);
       setRefreshVersion((version) => version + 1);
     } catch (requestError) {
       setCreateError(requestError.response
@@ -98,28 +164,21 @@ export default function DaftarPengguna() {
     setCreateError('');
 
     try {
-      const { kelasIds = [], _profileChanged, ...profileData } = account;
-
-     
-      if (editingUser.role === 'tentor') {
-         await updateUserData(editingUser.id, profileData);
-        await syncTentorKelas(editingUser.id, kelasIds);
-      }
-      if (editingUser.role === 'siswa') {
+      const { _profileChanged, ...profileData } = account;
       if (_profileChanged) {
         await updateUserData(editingUser.id, {
           nama: profileData.nama,
           noTelp: profileData.noTelp,
           extraField: profileData.extraField,
         });
-      }}
-      setUsers((currentUsers) => currentUsers.map((user) => (
-        user.id === editingUser.id
-          ? { ...user, nama: account.nama, no_telp: account.noTelp, extraField: account.extraField }
-          : user
-      )));
+        setUsers((currentUsers) => currentUsers.map((user) => (
+          user.id === editingUser.id
+            ? { ...user, nama: account.nama, no_telp: account.noTelp, extraField: account.extraField }
+            : user
+        )));
+      }
       setEditingUser(null);
-      setRefreshVersion((version) => version + 1); 
+      setRefreshVersion((version) => version + 1);
     } catch (requestError) {
       setCreateError(getErrorInfo(requestError).message);
     } finally {
@@ -130,6 +189,44 @@ export default function DaftarPengguna() {
   const handleOpenEdit = (user) => {
     setCreateError('');
     setEditingUser(user);
+  };
+
+  const handleOpenMapel = async (user) => {
+    setMapelError('');
+    setMapelLoading(true);
+    try {
+      const [kelasList, mapelList, assignmentRows] = await Promise.all([
+        getKelasOptions(),
+        getMapelOptions(),
+        getAllKelasTentor(),
+      ]);
+      setMapelOptions({ kelasList, mapelList });
+      setPenugasan(assignmentRows.map(toPenugasan));
+      setMapelTarget(user);
+    } catch (requestError) {
+      setMapelError(getErrorInfo(requestError).message);
+    } finally {
+      setMapelLoading(false);
+    }
+  };
+
+  const closeMapel = () => {
+    setMapelTarget(null);
+    setMapelError('');
+  };
+
+  const handleSaveMapel = async (assignments) => {
+    setMapelSaving(true);
+    setMapelError('');
+    try {
+      await syncTentorKelas(mapelTarget.id, assignments);
+      closeMapel();
+      setRefreshVersion((v) => v + 1);
+    } catch (requestError) {
+      setMapelError(getErrorInfo(requestError).message);
+    } finally {
+      setMapelSaving(false);
+    }
   };
 
   const handleRegenerateToken = async (user) => {
@@ -158,26 +255,36 @@ export default function DaftarPengguna() {
     }
   };
 
-  // Filter berdasarkan nama. Field nama belum dikembalikan backend, jadi pakai fallback
-  const filteredUsers = users.filter((user) =>
-    (user.nama ?? '').toLowerCase().includes(searchQuery.toLowerCase())
-  );
-
-  // Kelompokkan siswa per kelas untuk tab siswa
-  const groupedByKelas = useMemo(() => {
-    const groups = {};
-    filteredUsers.forEach((user) => {
-      const kelas = user.kelas?.nama ?? 'Belum ada kelas';
-      if (!groups[kelas]) groups[kelas] = [];
-      groups[kelas].push(user);
+  const kelasOptions = useMemo(() => {
+    const options = new Map();
+    users.forEach((user) => {
+      getUserKelas(user).forEach((kelas) => {
+        if (kelas.id && kelas.nama) options.set(kelas.id, kelas);
+      });
     });
-    return Object.entries(groups);
-  }, [filteredUsers]);
+    return [...options.values()].sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
+  }, [users]);
+
+  const filteredUsers = users.filter((user) => {
+    const matchesName = (user.nama ?? '').toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesKelas = activeTab !== 'siswa'
+      || !kelasFilter
+      || getUserKelas(user).some((kelas) => kelas.id === kelasFilter);
+    return matchesName && matchesKelas;
+  });
+  const totalPages = activeTab === 'siswa'
+    ? Math.max(1, Math.ceil(filteredUsers.length / STUDENTS_PER_PAGE))
+    : 1;
+  const currentPage = activeTab === 'siswa' ? Math.min(page, totalPages) : 1;
+  const visibleUsers = activeTab === 'siswa'
+    ? filteredUsers.slice((currentPage - 1) * STUDENTS_PER_PAGE, currentPage * STUDENTS_PER_PAGE)
+    : filteredUsers;
 
   const handleChangeTab = (tab) => {
     setActiveTab(tab);
     setSearchQuery('');
-    setOpenKelas(null);
+    setKelasFilter('');
+    setPage(1);
     setRefreshVersion((version) => version + 1);
   };
 
@@ -190,6 +297,13 @@ export default function DaftarPengguna() {
     try {
       await deleteUserAccount(user.id);
       setUsers((currentUsers) => currentUsers.filter((currentUser) => currentUser.id !== user.id));
+      if (
+        activeTab === 'siswa'
+        && currentPage > 1
+        && filteredUsers.length === (currentPage - 1) * STUDENTS_PER_PAGE + 1
+      ) {
+        setPage(currentPage - 1);
+      }
     } catch (requestError) {
       setDeleteError(getErrorInfo(requestError).message);
     } finally {
@@ -197,11 +311,40 @@ export default function DaftarPengguna() {
     }
   };
 
+  const renderMengajar = (tentorId) => {
+    if (assignmentsLoading) {
+      return <span className="text-sm text-gray-500">Memuat mapel...</span>;
+    }
+    if (assignmentLoad.error) {
+      return <span className="text-sm text-red-600">Gagal memuat mapel: {assignmentLoad.error}</span>;
+    }
+    const entries = mengajarByTentor.get(tentorId) ?? [];
+    if (entries.length === 0) {
+      return (
+        <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700">
+          Belum ada mapel
+        </span>
+      );
+    }
+    return (
+      <div className="flex flex-wrap gap-1.5">
+        {entries.map((mapel) => (
+          <span key={mapel.id} className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-800">
+            {mapel.nama} · {mapel.jumlah} kelas
+          </span>
+        ))}
+      </div>
+    );
+  };
+
   const renderTable = (list) => (
     <table className="w-full text-left border-collapse">
       <thead>
         <tr className="bg-gray-50 text-gray-500 text-xs uppercase tracking-wider">
           <th className="p-4 font-semibold border-b border-gray-200">Nama Lengkap</th>
+          {isTentor
+            ? <th className="p-4 font-semibold border-b border-gray-200">Mengajar</th>
+            : <th className="p-4 font-semibold border-b border-gray-200">Kelas</th>}
           <th className="p-4 font-semibold border-b border-gray-200">Token Akses</th>
           <th className="p-4 font-semibold border-b border-gray-200">Dibuat</th>
           <th className="p-4 font-semibold border-b border-gray-200 text-center">Aksi</th>
@@ -222,6 +365,21 @@ export default function DaftarPengguna() {
                 </span>
               </div>
             </td>
+            {isTentor ? (
+              <td className="p-4">{renderMengajar(user.id)}</td>
+            ) : (
+              <td className="p-4">
+                <div className="flex flex-wrap gap-1.5">
+                  {getUserKelas(user).length > 0
+                    ? getUserKelas(user).map((kelas) => (
+                      <span key={kelas.id} className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-800">
+                        {kelas.nama}
+                      </span>
+                    ))
+                    : <span className="text-sm text-gray-500">Belum ada kelas</span>}
+                </div>
+              </td>
+            )}
             <td className="p-4">
               <div className="flex items-center gap-2 bg-gray-100 px-3 py-1.5 rounded-lg w-max">
                 <Key className="w-3.5 h-3.5 text-gray-500" />
@@ -243,6 +401,16 @@ export default function DaftarPengguna() {
             <td className="p-4 text-sm text-gray-600 font-medium">{formatTanggal(user.created_at)}</td>
             <td className="p-4">
               <div className="flex items-center justify-center gap-2 opacity-50 group-hover:opacity-100 transition-opacity">
+                {isTentor && (
+                  <button
+                    onClick={() => handleOpenMapel(user)}
+                    disabled={mapelLoading}
+                    className="flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium text-emerald-700 transition hover:bg-emerald-50"
+                    aria-label={`Atur mapel ${user.nama ?? 'tentor'}`}
+                  >
+                    <BookOpen className="w-4 h-4" /> Atur mapel
+                  </button>
+                )}
                 <button
                   onClick={() => handleOpenEdit(user)}
                   className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-md transition"
@@ -279,36 +447,7 @@ export default function DaftarPengguna() {
       return <div className="overflow-x-auto">{renderTable(filteredUsers)}</div>;
     }
 
-    // Tab siswa: accordion per kelas
-    return (
-      <div className="p-4 space-y-3">
-        {groupedByKelas.map(([kelas, list]) => {
-          const isOpen = openKelas === kelas;
-          return (
-            <div key={kelas} className="border border-gray-200 rounded-xl bg-white overflow-hidden">
-              <button
-                onClick={() => setOpenKelas(isOpen ? null : kelas)}
-                className="w-full flex items-center justify-between p-4 hover:bg-gray-50 transition"
-              >
-                <div className="flex items-center gap-3">
-                  <span className="w-7 h-7 rounded-md bg-blue-600 text-white text-sm font-bold flex items-center justify-center">
-                    {getTingkat(kelas)}
-                  </span>
-                  <span className="font-bold text-gray-800">{kelas}</span>
-                  <span className="text-xs text-gray-500">{list.length} Siswa</span>
-                </div>
-                <ChevronDown className={`w-4 h-4 text-gray-500 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
-              </button>
-              {isOpen && (
-                <div className="border-t border-gray-100 overflow-x-auto">
-                  {renderTable(list)}
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    );
+    return <div className="overflow-x-auto">{renderTable(visibleUsers)}</div>;
   };
 
   return (
@@ -360,29 +499,77 @@ export default function DaftarPengguna() {
               type="text"
               placeholder={`Cari nama ${activeTab}...`}
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setPage(1);
+              }}
               className="w-full pl-9 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none text-gray-800"
             />
           </div>
-          <button className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-200 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50 transition">
-            <Filter className="w-4 h-4" /> Filter Status
-          </button>
+          {activeTab === 'siswa' ? (
+            <label className="flex w-full items-center gap-2 text-sm text-gray-600 md:w-auto">
+              <Filter className="h-4 w-4 shrink-0" />
+              <span className="shrink-0 font-medium">Filter kelas</span>
+              <select
+                value={kelasFilter}
+                onChange={(event) => {
+                  setKelasFilter(event.target.value);
+                  setPage(1);
+                }}
+                className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700 outline-none focus:border-blue-500 md:w-56"
+                aria-label="Filter berdasarkan kelas"
+              >
+                <option value="">Semua kelas</option>
+                {kelasOptions.map((kelas) => (
+                  <option key={kelas.id} value={kelas.id}>{kelas.nama}</option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <button type="button" className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-200 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50 transition">
+              <Filter className="w-4 h-4" /> Filter Status
+            </button>
+          )}
         </div>
 
         {(deleteError || tokenError) && (
           <p role="alert" className="p-4 text-sm text-red-600">{deleteError || tokenError}</p>
         )}
+        {mapelError && !mapelTarget && (
+          <p role="alert" className="p-4 text-sm text-red-600">{mapelError}</p>
+        )}
         {renderContent()}
 
         {/* Footer */}
         <div className="p-4 border-t border-gray-100 flex justify-between items-center text-sm text-gray-500">
-          <span>Menampilkan {filteredUsers.length} data</span>
-          <div className="flex gap-1">
-            <button className="px-3 py-1 border border-gray-200 rounded hover:bg-gray-50 disabled:opacity-50" disabled>Prev</button>
-            <button className="px-3 py-1 bg-blue-600 text-white rounded font-semibold">1</button>
-            <button className="px-3 py-1 border border-gray-200 rounded hover:bg-gray-50">2</button>
-            <button className="px-3 py-1 border border-gray-200 rounded hover:bg-gray-50">Next</button>
-          </div>
+          <span>
+            {activeTab === 'siswa'
+              ? `Menampilkan ${filteredUsers.length === 0 ? 0 : (currentPage - 1) * STUDENTS_PER_PAGE + 1} - ${Math.min(currentPage * STUDENTS_PER_PAGE, filteredUsers.length)} dari ${filteredUsers.length} siswa`
+              : `Menampilkan ${filteredUsers.length} data`}
+          </span>
+          {activeTab === 'siswa' && (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                className="rounded border border-gray-200 px-3 py-1 hover:bg-gray-50 disabled:opacity-50"
+                onClick={() => setPage(currentPage - 1)}
+                disabled={loading || currentPage <= 1}
+              >
+                Sebelumnya
+              </button>
+              <span className="px-2 font-semibold text-gray-700">
+                {currentPage} / {totalPages}
+              </span>
+              <button
+                type="button"
+                className="rounded border border-gray-200 px-3 py-1 hover:bg-gray-50 disabled:opacity-50"
+                onClick={() => setPage(currentPage + 1)}
+                disabled={loading || currentPage >= totalPages}
+              >
+                Berikutnya
+              </button>
+            </div>
+          )}
         </div>
       </div>
       {addModalOpen && (
@@ -401,6 +588,20 @@ export default function DaftarPengguna() {
           onSubmit={handleUpdateAccount}
           submitting={submitting}
           error={createError}
+        />
+      )}
+      {mapelTarget && (
+        <KelasMapelModal
+          tentor={mapelTarget}
+          mode={penugasan.some((assignment) => assignment.tentorId === mapelTarget.id && assignment.mapelId) ? 'edit' : 'create'}
+          loading={mapelLoading}
+          mapelList={mapelOptions.mapelList}
+          kelasList={mapelOptions.kelasList}
+          penugasan={penugasan}
+          onSave={handleSaveMapel}
+          onClose={closeMapel}
+          submitting={mapelSaving}
+          error={mapelError}
         />
       )}
       {createdToken && (
