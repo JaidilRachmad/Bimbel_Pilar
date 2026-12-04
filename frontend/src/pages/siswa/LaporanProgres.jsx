@@ -303,7 +303,7 @@ export default function LaporanProgres() {
 
       {/* Tabel Data */}
       <div className="report-card bg-white border border-gray-200 rounded-b-2xl overflow-hidden shadow-sm mb-8">
-        <div className="overflow-x-auto">
+        <div className="hidden overflow-x-auto md:block print:block">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-gray-50 text-gray-500 text-xs uppercase tracking-wider">
@@ -333,10 +333,37 @@ export default function LaporanProgres() {
               ))}
             </tbody>
           </table>
-          {selectedGrades.length === 0 && (
-            <p className="p-6 text-center text-sm text-gray-500">Belum ada nilai pada periode ini.</p>
-          )}
         </div>
+
+        {/* Tampilan mobile: kartu bertumpuk agar tidak perlu scroll samping */}
+        <div className="divide-y divide-gray-200 md:hidden print:hidden">
+          {selectedGrades.map((item, index) => (
+            <div key={item.id} className="p-4 space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-sm font-bold text-gray-800">Pertemuan ke-{index + 1}</span>
+                <span className={`shrink-0 inline-block px-3 py-1 rounded-lg font-bold text-sm ${item.nilaiSaya >= 80 ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'}`}>
+                  Nilai: {item.nilaiTampilan}
+                </span>
+              </div>
+              <dl className="grid grid-cols-[88px_1fr] gap-x-3 gap-y-2 text-sm">
+                <dt className="text-xs font-semibold uppercase tracking-wide text-gray-500 pt-0.5">Tanggal</dt>
+                <dd className="text-gray-700 break-words">{item.tanggal}</dd>
+                <dt className="text-xs font-semibold uppercase tracking-wide text-gray-500 pt-0.5">Mapel</dt>
+                <dd className="font-semibold text-gray-800 break-words">{item.mapel}</dd>
+                <dt className="text-xs font-semibold uppercase tracking-wide text-gray-500 pt-0.5">Topik</dt>
+                <dd className="text-gray-700 break-words">{item.materi}</dd>
+              </dl>
+              <div className="rounded-lg bg-gray-50 px-3 py-2">
+                <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Keterangan Tentor</p>
+                <p className="mt-1 text-sm italic text-gray-600 break-words">"{item.keterangan}"</p>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {selectedGrades.length === 0 && (
+          <p className="p-6 text-center text-sm text-gray-500">Belum ada nilai pada periode ini.</p>
+        )}
       </div>
 
       {/* Area Catatan Bawah (Deskripsi & Saran) */}
