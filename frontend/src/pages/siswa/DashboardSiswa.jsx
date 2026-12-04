@@ -37,6 +37,10 @@ function getJam(jam) {
   return jam ? jam.slice(0, 5) : null
 }
 
+function getMonthKey(tanggal) {
+  return /^\d{4}-\d{2}/.test(tanggal || '') ? tanggal.slice(0, 7) : null
+}
+
 function getSessionEnd(session) {
   if (!session.tanggal) return null
   const endTime = getJam(session.jam_selesai) || '23:59:59'
@@ -63,6 +67,7 @@ export default function DashboardSiswa() {
   const { user } = useAuth()
   const [sessions, setSessions] = useState([])
   const [selectedSubject, setSelectedSubject] = useState('')
+  const [selectedMonth, setSelectedMonth] = useState('all')
   const [referenceTime, setReferenceTime] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -104,9 +109,33 @@ export default function DashboardSiswa() {
     }
   }, [])
 
+  const monthOptions = useMemo(() => {
+    const keys = new Set()
+    sessions.forEach((session) => {
+      const key = getMonthKey(session.tanggal)
+      if (key) keys.add(key)
+    })
+    return [...keys]
+      .sort((first, second) => second.localeCompare(first))
+      .map((key) => {
+        const [year, month] = key.split('-').map(Number)
+        return {
+          key,
+          label: new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' }).format(new Date(year, month - 1, 1)),
+        }
+      })
+  }, [sessions])
+
+  const filteredSessions = useMemo(
+    () => (selectedMonth === 'all'
+      ? sessions
+      : sessions.filter((session) => getMonthKey(session.tanggal) === selectedMonth)),
+    [sessions, selectedMonth],
+  )
+
   const subjects = useMemo(() => {
     const groups = new Map()
-    sessions.forEach((session) => {
+    filteredSessions.forEach((session) => {
       const subject = session.mata_pelajaran || 'Lainnya'
       groups.set(subject, [...(groups.get(subject) || []), session])
     })
@@ -122,7 +151,7 @@ export default function DashboardSiswa() {
           : 0,
       }
     })
-  }, [sessions, referenceTime])
+  }, [filteredSessions, referenceTime])
 
   const activeSubject = subjects.find(({ subject }) => subject === selectedSubject) || subjects[0]
 
@@ -309,6 +338,22 @@ export default function DashboardSiswa() {
         ) : (
           <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div className="border-b border-slate-200 px-3 pt-3 sm:px-5 sm:pt-5">
+              <div className="pb-3">
+                <label htmlFor="pilih-bulan" className="mb-2 block text-xs font-bold uppercase tracking-wide text-slate-500">
+                  Pilih bulan
+                </label>
+                <select
+                  id="pilih-bulan"
+                  value={selectedMonth}
+                  onChange={(event) => setSelectedMonth(event.target.value)}
+                  className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-800 shadow-sm focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100 sm:max-w-xs"
+                >
+                  <option value="all">Semua bulan</option>
+                  {monthOptions.map(({ key, label }) => (
+                    <option key={key} value={key}>{label}</option>
+                  ))}
+                </select>
+              </div>
               <div
                 role="tablist"
                 aria-label="Pilih mata pelajaran"
@@ -344,6 +389,10 @@ export default function DashboardSiswa() {
                 })}
               </div>
             </div>
+
+            {subjects.length === 0 && (
+              <div className="p-8 text-center text-sm text-slate-500">Belum ada jadwal pada bulan ini.</div>
+            )}
 
             {activeSubject && (
               <div
