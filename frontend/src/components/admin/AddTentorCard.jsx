@@ -11,13 +11,13 @@ export default function AddTentorCard({
   submitting,
   error,
 }) {
-  const initialPhone = String(initialData?.no_telp ?? '').replace(/\D/g, '').slice(10, 13)
+  const initialPhone = String(initialData?.no_telp ?? '').replace(/\D/g, '').slice(0, 13)
   const [form, setForm] = useState({
     nama: initialData?.nama ?? '',
     noTelp: initialPhone,
     extraField: initialData?.extraField ?? '',
   })
-  const validPhone = /^08\d{1,11}$/.test(form.noTelp)
+  const validPhone = /^08\d{8,11}$/.test(form.noTelp)
 
   const hasChanges = mode === 'edit' && (
     form.nama.trim() !== (initialData?.nama ?? '').trim()
@@ -28,7 +28,7 @@ export default function AddTentorCard({
   const updateField = (event) => {
     const { name, value } = event.target
     if (name === 'noTelp') {
-      const phone = value.replace(/\D/g, '').slice(10, 13)
+      const phone = value.replace(/\D/g, '').slice(0, 13)
       if (phone.length === 1 && phone !== '0') return
       if (phone.length > 1 && !phone.startsWith('08')) return
       setForm((current) => ({ ...current, noTelp: phone }))
@@ -83,8 +83,8 @@ export default function AddTentorCard({
             onChange={updateField}
             required
             maxLength={13}
-            pattern="08[0-9]{1,11}"
-            title="Nomor telepon harus diawali 08 dan maksimal 13 digit."
+            pattern="08[0-9]{8,11}"
+            title="Nomor telepon harus diawali 08 dan terdiri dari 10–13 digit."
             type="tel"
             inputMode="numeric"
             autoComplete="tel"
@@ -92,7 +92,7 @@ export default function AddTentorCard({
           />
           {!validPhone && form.noTelp && (
             <span className="mt-1 block text-xs text-red-600">
-              Nomor telepon harus diawali 08 dan maksimal 13 digit.
+              Nomor telepon harus diawali 08 dan terdiri dari 10–13 digit.
             </span>
           )}
         </label>

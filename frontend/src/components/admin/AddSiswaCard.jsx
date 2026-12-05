@@ -12,7 +12,7 @@ export default function AddSiswaCard({
   submitting,
   error,
 }) {
-  const initialPhone = String(initialData?.no_telp ?? '').replace(/\D/g, '').slice(10, 13)
+  const initialPhone = String(initialData?.no_telp ?? '').replace(/\D/g, '').slice(0, 13)
   const [form, setForm] = useState({
     nama: initialData?.nama ?? '',
     noTelp: initialPhone,
@@ -42,7 +42,7 @@ export default function AddSiswaCard({
   const updateField = (event) => {
     const { name, value } = event.target
     if (name === 'noTelp') {
-      const phone = value.replace(/\D/g, '').slice(10, 13)
+      const phone = value.replace(/\D/g, '').slice(0, 13)
       if (phone && !/^0(?:8\d*)?$/.test(phone)) return
       setForm((current) => ({ ...current, noTelp: phone }))
       return
