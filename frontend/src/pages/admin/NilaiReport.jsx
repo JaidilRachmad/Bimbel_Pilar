@@ -725,23 +725,10 @@ export default function NilaiReport() {
                     <CheckCircle2 className="h-4 w-4 text-green-500" /> {selectedKelas.nama_kelas}
                   </span>
                   <span aria-hidden="true">•</span>
-                  <label className="flex items-center gap-1.5">
+                  <span className="flex items-center gap-1.5">
                     Periode
-                    <input
-                      value={periode}
-                      onChange={(event) => {
-                                const nextPeriode = event.target.value;
-                                setLoadingReport(Boolean(nextPeriode.trim()));
-                                if (!nextPeriode.trim()) {
-                                  setCatatan('');
-                                  setSaran('');
-                                }
-                                setPeriode(nextPeriode);
-                              }}
-                      aria-label="Periode laporan"
-                      className="w-32 rounded-md border border-gray-200 px-2 py-1 text-xs text-gray-700 outline-none focus:ring-2 focus:ring-blue-500"
-                    />
-                  </label>
+                    <span className="font-medium text-gray-700">{periode || '-'}</span>
+                  </span>
                 </div>
               </div>
             </div>
