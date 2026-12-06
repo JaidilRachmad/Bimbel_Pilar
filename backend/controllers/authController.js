@@ -4,7 +4,7 @@ const supabase = require("../config/supabaseClient");
 const authModel = require("../models/authModel");
 
 const MAX_FAILED_ATTEMPTS = 3;
-const LOCKOUT_DURATION_MS = 5 * 60 * 1000;
+const LOCKOUT_DURATION_MS = 60 * 1000;
 
 const failedAdminLogins = new Map();
 
@@ -76,13 +76,14 @@ async function adminLogin(req, res) {
       return res.status(429).json({
         success: false,
         message:
-          "Terlalu banyak percobaan login. Coba lagi dalam 5 menit.",
+          "Terlalu banyak percobaan login. Coba lagi setelah masa penguncian berakhir.",
         retryAfter,
+        remainingAttempts: 0,
       });
     }
 
     // Jika periode penguncian sudah selesai, mulai hitungan baru.
-    if (current && current.lockedUntil <= now) {
+    if (current && current.lockedUntil && current.lockedUntil <= now) {
       failedAdminLogins.delete(loginKey);
     }
 
@@ -107,13 +108,17 @@ async function adminLogin(req, res) {
       });
 
       if (lockedUntil) {
-        res.set("Retry-After", "300");
+        const retryAfter = Math.ceil(
+          (lockedUntil - Date.now()) / 1000
+        );
+        res.set("Retry-After", String(retryAfter));
 
         return res.status(429).json({
           success: false,
           message:
-            "Tiga kali gagal login. Akun login ini dikunci sementara selama 5 menit.",
-          retryAfter: 300,
+            "Tiga kali gagal login. Akun login ini dikunci sementara selama 1 menit.",
+          retryAfter,
+          remainingAttempts: 0,
         });
       }
 
