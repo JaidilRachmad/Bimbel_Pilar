@@ -10,7 +10,6 @@ import {
   CreditCard,
   GraduationCap,
   LayoutGrid,
-  ReceiptText,
   RefreshCw,
   School,
   TrendingUp,
@@ -315,7 +314,7 @@ export default function DashboardAdmin() {
           </div>
         )}
 
-        <section className="grid gap-4 lg:grid-cols-[1.15fr_0.85fr]" aria-label="Informasi operasional">
+        <section className="grid gap-4" aria-label="Informasi operasional">
           <div className="rounded-[24px] border border-slate-200/80 bg-white p-5 shadow-[0_18px_45px_-32px_rgba(15,23,42,0.5)]">
             <div className="flex items-center justify-between">
               <div>
@@ -336,21 +335,6 @@ export default function DashboardAdmin() {
                   <p className="mt-1 text-2xl font-extrabold text-slate-950">{loading ? '—' : formatNumber(value ?? 0)}</p>
                 </div>
               ))}
-            </div>
-          </div>
-
-          <div className="rounded-[24px] border border-slate-200/80 bg-slate-950 p-5 text-white shadow-[0_18px_45px_-32px_rgba(15,23,42,0.7)]">
-            <p className="text-xs font-bold uppercase tracking-[0.14em] text-blue-300">Akses cepat</p>
-            <h2 className="mt-1 text-lg font-extrabold">Kelola administrasi</h2>
-            <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-              <Link to="/admin/spp" className="group flex items-center justify-between rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-bold transition hover:border-white/20 hover:bg-white/10">
-                <span className="flex items-center gap-2"><ReceiptText className="h-4 w-4 text-blue-300" />Manajemen SPP</span>
-                <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
-              </Link>
-              <Link to="/admin/pengguna" className="group flex items-center justify-between rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-bold transition hover:border-white/20 hover:bg-white/10">
-                <span className="flex items-center gap-2"><UsersRound className="h-4 w-4 text-violet-300" />Kelola Pengguna</span>
-                <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
-              </Link>
             </div>
           </div>
         </section>
