@@ -7,6 +7,7 @@ const MAX_FAILED_ATTEMPTS = 3;
 const LOCKOUT_DURATION_MS = 60 * 1000;
 
 const failedAdminLogins = new Map();
+const failedTokenLogins = new Map();
 
 function getJwtSecret() {
   const secret = process.env.JWT_SECRET;
@@ -116,7 +117,7 @@ async function adminLogin(req, res) {
         return res.status(429).json({
           success: false,
           message:
-            "Tiga kali gagal login. Akun login ini dikunci sementara selama 1 menit.",
+            "Tiga kali gagal. Login dikunci sementara selama 1 menit.",
           retryAfter,
           remainingAttempts: 0,
         });
@@ -183,15 +184,69 @@ async function tokenLogin(req, res) {
       });
     }
 
+    const loginKey = req.ip;
+    const now = Date.now();
+    const current = failedTokenLogins.get(loginKey);
+
+    if (current && current.lockedUntil > now) {
+      const retryAfter = Math.ceil(
+        (current.lockedUntil - now) / 1000
+      );
+
+      res.set("Retry-After", String(retryAfter));
+
+      return res.status(429).json({
+        success: false,
+        message:
+          "Terlalu banyak percobaan login. Coba lagi setelah masa penguncian berakhir.",
+        retryAfter,
+        remainingAttempts: 0,
+      });
+    }
+
+    if (current && current.lockedUntil && current.lockedUntil <= now) {
+      failedTokenLogins.delete(loginKey);
+    }
+
     const profile =
       await authModel.findProfileByAccessToken(accessToken);
 
     if (!profile) {
+      const previous = failedTokenLogins.get(loginKey);
+      const attempts = (previous?.attempts || 0) + 1;
+      const lockedUntil =
+        attempts >= MAX_FAILED_ATTEMPTS
+          ? Date.now() + LOCKOUT_DURATION_MS
+          : 0;
+
+      failedTokenLogins.set(loginKey, {
+        attempts,
+        lockedUntil,
+      });
+
+      if (lockedUntil) {
+        const retryAfter = Math.ceil(
+          (lockedUntil - Date.now()) / 1000
+        );
+        res.set("Retry-After", String(retryAfter));
+
+        return res.status(429).json({
+          success: false,
+          message:
+            "Tiga kali gagal. Login dikunci sementara selama 1 menit.",
+          retryAfter,
+          remainingAttempts: 0,
+        });
+      }
+
       return res.status(401).json({
         success: false,
         message: "Token akses tidak valid.",
+        remainingAttempts: MAX_FAILED_ATTEMPTS - attempts,
       });
     }
+
+    failedTokenLogins.delete(loginKey);
 
     const token = createAccessJwt(profile);
 
