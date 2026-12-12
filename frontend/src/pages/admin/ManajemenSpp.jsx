@@ -1,6 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import DashboardLayout from '../../layouts/DashboardLayout';
-import api from '../../services/api';
+import {
+  deleteTagihanSpp,
+  getAllTagihanSpp,
+  markTagihanSppAsPaid,
+  unblockTagihanSpp,
+  updateTagihanSppDetails,
+} from '../../services/tagihanSppService';
 import { 
   CheckCircle2, XCircle, Loader2, 
   Trash2, Edit, Search, Filter, ChevronDown, ChevronRight, User, X, Unlock
@@ -41,11 +47,12 @@ export default function ManajemenSpp() {
       let currentPage = 1;
       let totalPages = 1;
       do {
-        const response = await api.get('/tagihan-spp', { params: { page: currentPage, limit: 100 } });
-        const rawData = response.data;
-        const pageItems = rawData?.data?.data || rawData?.data || rawData || [];
-        fetchedItems.push(...(Array.isArray(pageItems) ? pageItems : []));
-        totalPages = rawData?.data?.meta?.total_pages || 1;
+        const result = await getAllTagihanSpp({ page: currentPage, limit: 100 });
+        if (!Array.isArray(result?.data) || !Number.isInteger(result.meta?.total_pages)) {
+          throw new Error('Format data tagihan SPP dari server tidak valid.');
+        }
+        fetchedItems.push(...result.data);
+        totalPages = result.meta.total_pages;
         currentPage += 1;
       } while (currentPage <= totalPages);
 
@@ -102,7 +109,7 @@ export default function ManajemenSpp() {
     if(!window.confirm(`Yakin ingin melunasi SPP ${spp.siswa_profile?.nama}?`)) return;
 
     try {
-      await api.put(`/tagihan-spp/${spp.id}/bayar`, {
+      await markTagihanSppAsPaid(spp.id, {
         tanggal_pembayaran: new Date().toISOString().split('T')[0], 
         metode_pembayaran: spp.metode_pembayaran
       });
@@ -116,7 +123,7 @@ export default function ManajemenSpp() {
   const handleHapus = async (id) => {
     if (!window.confirm("Yakin ingin menghapus tagihan ini?")) return;
     try {
-      await api.delete(`/tagihan-spp/${id}`);
+      await deleteTagihanSpp(id);
       fetchTagihan();
     } catch (error) {
       alert(error.response?.data?.message || "Gagal menghapus tagihan");
@@ -144,7 +151,7 @@ export default function ManajemenSpp() {
     
     setIsSaving(true);
     try {
-      await api.put(`/tagihan-spp/${editingSppData.id}/edit-tanggal`, {
+      await updateTagihanSppDetails(editingSppData.id, {
         tanggal_pembayaran: editDate,
         nominal: parseInt(editNominal) 
       });
@@ -170,7 +177,7 @@ export default function ManajemenSpp() {
     if (!konfirmasi) return;
 
     try {
-      await api.put(`/tagihan-spp/${tagihanBulanIni.id}/buka-blokir`);
+      await unblockTagihanSpp(tagihanBulanIni.id);
       
       alert(`Blokir akses untuk ${siswa.nama} berhasil dibuka!`);
       fetchTagihan(); 

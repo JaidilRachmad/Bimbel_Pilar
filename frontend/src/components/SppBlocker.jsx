@@ -1,6 +1,6 @@
   import { useState, useEffect } from 'react';
   import { useNavigate } from 'react-router-dom';
-  import api from '../services/api';
+  import { getMyTagihanSpp } from '../services/tagihanSppService';
   import { AlertCircle, ArrowRight, Loader2 } from 'lucide-react';
   import SppWarning from './SppWarning';
 
@@ -18,9 +18,7 @@
     useEffect(() => {
       const checkAccess = async () => {
         try {
-          const response = await api.get('/tagihan-spp/me');
-          const rawData = response.data;
-          const fetchedItems = rawData?.data?.data || rawData?.data || rawData || [];
+          const fetchedItems = await getMyTagihanSpp();
           
           const today = new Date();
           const isBlockPeriod = today.getDate() >= 10;

@@ -16,8 +16,8 @@ import {
   UsersRound,
 } from 'lucide-react';
 import DashboardLayout from '../../layouts/DashboardLayout';
-import api from '../../services/api';
 import { getAllKelas } from '../../services/kelasService';
+import { getAllTagihanSpp } from '../../services/tagihanSppService';
 import { getAllUsers } from '../../services/userService';
 
 const REFRESH_INTERVAL = 60_000;
@@ -132,14 +132,9 @@ async function loadAllBills() {
   let totalPages = 1;
 
   while (page <= totalPages) {
-    const response = await api.get('/tagihan-spp', { params: { page, limit: 100 } });
-    const payload = response.data?.data;
-    const pageBills = Array.isArray(payload?.data)
-      ? payload.data
-      : Array.isArray(payload)
-        ? payload
-        : null;
-    const meta = payload?.meta || response.data?.meta;
+    const result = await getAllTagihanSpp({ page, limit: 100 });
+    const pageBills = result?.data;
+    const meta = result?.meta;
 
     if (!pageBills || !Number.isInteger(meta?.total_pages) || meta.total_pages < 0) {
       throw new Error('Format data tagihan SPP dari server tidak valid.');
