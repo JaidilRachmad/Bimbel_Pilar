@@ -1,6 +1,7 @@
 "use strict";
 
 require("dotenv").config();
+const path = require("path"); 
 const swaggerUi = require('swagger-ui-express');
 const swaggerDocs = require('swagger-jsdoc');
 const express = require("express");
@@ -10,20 +11,23 @@ const authRoutes = require("./routes/authRoutes");
 const userRoutes = require("./routes/userRoutes");
 const kelasRoutes = require("./routes/kelasRoutes");
 const kelasTentorRoutes = require("./routes/kelasTentorRoutes");
-const sppRoutes = require("./routes/sppRoutes");
+const tagihanSpp = require("./routes/sppRoutes");
 const nilaiRoutes = require("./routes/nilaiRoutes");
 const laporanProgresRoutes = require("./routes/laporanProgresRoutes");
 const jadwalMateriRoutes = require("./routes/jadwalMateriRoutes");
-const tagihanSppRoutes = require("./routes/sppRoutes");
 
 const app = express();
-const PORT = process.env.PORT;
+const PORT = process.env.PORT || 3001;
 if (!PORT) {
   throw new Error("PORT belum dikonfigurasi di file .env.");
 }
 
 // Middleware
-app.use(cors());
+// app.use(cors());
+app.use(cors({
+  origin: process.env.FRONTEND_URL || "http://localhost:5173",
+}));
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
@@ -52,7 +56,11 @@ const swaggerOptions = {
       },
     },
   },
-  apis: ["./routes/*.js", "./controllers/*.js"],
+  // apis: ["./routes/*.js", "./controllers/*.js"],
+  apis: [
+  path.join(__dirname, "routes/*.js"),
+  path.join(__dirname, "controllers/*.js"),
+  ],
 };
 
 const swaggerSpecs = swaggerDocs(swaggerOptions);
@@ -74,11 +82,10 @@ app.use("/api/auth", authRoutes);
 app.use("/api/user", userRoutes);
 app.use("/api/kelas", kelasRoutes);
 app.use("/api/kelas-tentor", kelasTentorRoutes);
-app.use("/api/spp", sppRoutes);
 app.use("/api/nilai", nilaiRoutes);
 app.use("/api/laporan", laporanProgresRoutes);
 app.use("/api/jadwal-materi", jadwalMateriRoutes);
-app.use('/api/tagihan-spp', require('./routes/sppRoutes'));
+app.use('/api/tagihan-spp', tagihanSpp);
 
 // Handling 404
 app.use((req, res) => {

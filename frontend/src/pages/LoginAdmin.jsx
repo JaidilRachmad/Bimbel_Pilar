@@ -116,9 +116,6 @@ export default function LoginAdmin() {
 
         <div className="field-label">
           <label htmlFor="password">Password</label>
-          <button type="button" className="link-btn" onClick={handleForgotPassword}>
-            Lupa Password?
-          </button>
         </div>
         <div className="field">
           <Lock size={16} />

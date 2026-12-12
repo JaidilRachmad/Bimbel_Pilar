@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import DashboardLayout from '../../layouts/DashboardLayout';
-import api from '../../services/api';
+import { getMyTagihanSpp } from '../../services/tagihanSppService';
 import EKwitansi from '../../components/EKwitansi';
 import FloatingWhatsApp from '../../components/FloatingWhatsapp';
 import TagihanCard from '../../components/siswa/TagihanCard';
@@ -40,9 +40,7 @@ export default function TagihanSpp() {
   const fetchMySpp = async () => {
     setIsLoading(true);
     try {
-      const response = await api.get('/tagihan-spp/me');
-      const rawData = response.data;
-      const fetchedItems = rawData?.data?.data || rawData?.data || rawData || [];
+      const fetchedItems = await getMyTagihanSpp();
       
       const mappedData = fetchedItems.map((item) => {
         let metodeTersimpan = 'Transfer';

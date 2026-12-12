@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import api from '../services/api';
+import { getMyTagihanSpp } from '../services/tagihanSppService';
 import { AlertCircle, X } from 'lucide-react'; 
 
 const MONTHS = [
@@ -16,9 +16,7 @@ export default function SppWarning() {
   useEffect(() => {
     const cekTunggakan = async () => {
       try {
-        const response = await api.get('/tagihan-spp/me');
-        const rawData = response.data;
-        const fetchedItems = rawData?.data?.data || rawData?.data || rawData || [];
+        const fetchedItems = await getMyTagihanSpp();
         
         const today = new Date();
         const tanggalHariIni = today.getDate();
