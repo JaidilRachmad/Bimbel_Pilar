@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ArrowLeft, UserRoundPlus } from 'lucide-react'
+import { capitalizeNameWords } from '../../utils/nameUtils'
 
 const inputClass = 'mt-1.5 w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
 
@@ -34,6 +35,10 @@ export default function AddTentorCard({
       setForm((current) => ({ ...current, noTelp: phone }))
       return
     }
+    if (name === 'nama') {
+      setForm((current) => ({ ...current, nama: capitalizeNameWords(value) }))
+      return
+    }
     setForm((current) => ({ ...current, [name]: value }))
   }
 
@@ -42,7 +47,7 @@ export default function AddTentorCard({
     if (!validPhone) return
     onSubmit({
       role: 'tentor',
-      nama: form.nama.trim(),
+      nama: capitalizeNameWords(form.nama.trim()),
       noTelp: form.noTelp.trim(),
       extraField: form.extraField.trim(),
       _profileChanged: mode === 'create' || hasChanges,
