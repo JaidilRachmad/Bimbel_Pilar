@@ -4,7 +4,7 @@ import { FaWhatsapp } from 'react-icons/fa';
 export default function FloatingWhatsApp() {
   const whatsappNumber = import.meta.env.VITE_WHATSAPP_ADMIN;
   const message =
-    'Halo Bimbel Pilar Cendekia, saya ingin tanya tentang tagihan SPP anak saya.';
+    'Halo kak, saya ingin bertanya seputar Bimbel Pilar. Apakah kakak bisa membantu saya? Terima kasih.';
 
   const whatsappUrl = `https://api.whatsapp.com/send/?phone=${whatsappNumber}&text=${encodeURIComponent(message)}&type=phone_number&app_absent=0`;
 
