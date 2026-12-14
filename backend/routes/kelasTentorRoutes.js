@@ -5,6 +5,7 @@ const express = require("express");
 const router = express.Router();
 const KelasTentorController = require("../controllers/kelasTentorController");
 const { authenticateToken, authorizeRoles } = require("../middleware/authMiddleware");
+const ROLES = require("../utils/roles");
 
 /**
  * @swagger
@@ -18,10 +19,9 @@ const { authenticateToken, authorizeRoles } = require("../middleware/authMiddlew
  *       401: { description: Belum login }
  *       403: { description: Bukan tentor }
  */
-// Harus didefinisikan sebelum router.use(admin) di bawah.
-router.get("/my", authenticateToken, authorizeRoles("tentor"), KelasTentorController.getMine);
+router.get("/my", authenticateToken, authorizeRoles(ROLES.TENTOR), KelasTentorController.getMine);
 
-router.use(authenticateToken, authorizeRoles("admin"));
+router.use(authenticateToken, authorizeRoles(ROLES.ADMIN));
 
 /**
  * @swagger

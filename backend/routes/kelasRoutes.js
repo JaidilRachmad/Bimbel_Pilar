@@ -5,8 +5,8 @@ const express = require("express");
 const router = express.Router();
 const KelasController = require("../controllers/kelasController");
 const { authenticateToken, authorizeRoles } = require("../middleware/authMiddleware");
-const ADMIN_ROLE =  "admin";
-router.use(authenticateToken, authorizeRoles(ADMIN_ROLE));
+const ROLES = require("../utils/roles");
+router.use(authenticateToken, authorizeRoles(ROLES.ADMIN));
 /**
  * @swagger
  * tags:

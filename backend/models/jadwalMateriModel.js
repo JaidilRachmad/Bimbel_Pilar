@@ -1,8 +1,5 @@
 "use strict";
-/**
- * MODEL (MVC) — Jadwal & Materi Belajar
- * Tugas: Berinteraksi dengan database Supabase, aturan bisnis, dan query data sesi pembelajaran.
- */
+
 const supabase = require("../config/supabaseClient");
 const AppError = require("../utils/AppError");
 
@@ -43,7 +40,6 @@ class JadwalMateriModel {
         };
     }
 
-    // Khusus Siswa: Mengambil jadwal & materi berdasarkan daftar kelas yang diikuti siswa di tabel kelas_siswa[cite: 1, 20, 48]
     static async getPaginatedForSiswa(siswaId, { page, limit }) {
         const offset = (page - 1) * limit;
         

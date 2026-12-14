@@ -4,7 +4,6 @@ const supabase = require("../config/supabaseClient");
 const AppError = require("../utils/AppError");
 
 const TABLE = "tagihan_spp";
-// Menambahkan is_blocked ke dalam COLUMNS agar terbaca di frontend
 const COLUMNS = "id, siswa_id, nominal, status, bulan, tahun, tanggal_jatuh_tempo, is_blocked, created_at, updated_at, siswa_profile(nama, nama_wali, kelas_siswa(kelas(nama_kelas))), invoice_pembayaran(metode_pembayaran, tanggal_pembayaran)";
 const NOT_FOUND = "Tagihan SPP tidak ditemukan";
 
@@ -15,7 +14,7 @@ const WRITABLE_FIELDS = Object.freeze([
     "tanggal_jatuh_tempo",
     "bulan",
     "tahun",
-    "is_blocked" // Tambahkan ini agar bisa diupdate
+    "is_blocked" 
 ]);
 
 function pickWritable(input = {}) {

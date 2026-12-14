@@ -3,8 +3,8 @@ const jwt = require("jsonwebtoken");
 const supabase = require("../config/supabaseClient");
 const authModel = require("../models/authModel");
 
-const MAX_FAILED_ATTEMPTS = 3;
-const LOCKOUT_DURATION_MS = 60 * 1000;
+const MAX_FAILED_ATTEMPTS = Number(process.env.MAX_FAILED_ATTEMPTS);
+const LOCKOUT_DURATION_MS = Number(process.env.LOCKOUT_DURATION_MS);
 
 const failedAdminLogins = new Map();
 const failedTokenLogins = new Map();
