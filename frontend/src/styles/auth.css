@@ -79,6 +79,7 @@
   text-decoration: none;
 }
 .switch-link:hover { text-decoration: underline; }
+.reset-link { width: 100%; text-decoration: none; }
 
 @media (max-width: 420px) {
   .auth-page {
