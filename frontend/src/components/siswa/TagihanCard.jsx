@@ -47,6 +47,7 @@ export default function TagihanCard({
           <FileText className="h-4 w-4" /> E-Kwitansi
         </button>
       )}
+
     </div>
   );
 }

@@ -2,19 +2,15 @@ import { useState, useEffect } from 'react';
 import DashboardLayout from '../../layouts/DashboardLayout';
 import { getMyTagihanSpp } from '../../services/tagihanSppService';
 import EKwitansi from '../../components/EKwitansi';
-import FloatingWhatsApp from '../../components/FloatingWhatsapp';
+import WhatsAppButton from '../../components/WhatsAppButton';
 import TagihanCard from '../../components/siswa/TagihanCard';
+import { getMonthName } from '../../utils/helper';
 import { 
   CheckCircle2, XCircle,
   FileText, Loader2, AlertCircle, CalendarDays
 } from 'lucide-react';
 
-const MONTHS = [
-  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
-];
-
-const formatBulan = (bulan, tahun) => `${MONTHS[Number(bulan) - 1] || '-'} ${tahun || ''}`;
+const formatBulan = (bulan, tahun) => `${getMonthName(bulan)} ${tahun || ''}`;
 
 const formatTanggal = (value) => {
   if (!value || value === '-') return '-';
@@ -64,8 +60,6 @@ export default function TagihanSpp() {
           kelas_name: item.siswa_profile?.kelas_siswa?.[0]?.kelas?.nama_kelas || '-'
         };
       });
-
-      // Urutkan berdasarkan tahun dan bulan terbaru
       mappedData.sort((a, b) => {
         if (a.tahun !== b.tahun) return b.tahun - a.tahun;
         return b.bulan - a.bulan;
@@ -73,10 +67,6 @@ export default function TagihanSpp() {
 
       setTagihanSiswa(mappedData);
       setError('');
-      // setSelectedPeriod((currentPeriod) =>
-      //   currentPeriod ||
-      //   (mappedData.length > 0 ? getPeriodeKey(mappedData[0]) : '')
-      // );
     } catch (error) {
       console.error("Gagal mengambil data SPP:", error);
       setTagihanSiswa([]);
@@ -224,15 +214,23 @@ export default function TagihanSpp() {
                   </div>
                 </div>
                 {tagihanTerdekat.status === 'Lunas' ? (
-                  <div className="inline-flex max-w-xs items-start gap-2 rounded-lg px-3 py-2 text-xs leading-relaxed text-white-700 md:text-right">
-                    <span>
-                      Tagihan bulan ini sudah lunas. Silakan buka pilihan Lunas untuk download E-Kwitansi.
-                    </span>
+                  <div className="flex flex-col items-start gap-2 md:items-end">
+                    <p className="max-w-xs text-xs leading-relaxed text-gray-600 md:text-right">
+                      Tagihan bulan ini sudah lunas. E-Kwitansi tersedia di pilihan Lunas.
+                    </p>
                   </div>
                 ) : (
-                  <span className="inline-flex items-center justify-center gap-1 rounded-full bg-red-100 px-3 py-2 text-xs font-bold text-red-700">
-                    <XCircle className="h-3.5 w-3.5" /> Belum Bayar
-                  </span>
+                  <div className="flex flex-col items-start gap-2 md:items-end">
+                    <span className="inline-flex items-center justify-center gap-1 rounded-full bg-red-100 px-3 py-2 text-xs font-bold text-red-700">
+                      <XCircle className="h-3.5 w-3.5" /> Belum Bayar
+                    </span>
+                    {tagihanBulanIni?.status === 'Belum Bayar' && (
+                      <WhatsAppButton
+                        periode={formatBulan(tagihanBulanIni.bulan, tagihanBulanIni.tahun)}
+                        status={tagihanBulanIni.status}
+                      />
+                    )}
+                  </div>
                 )}
               </div>
             ) : (
@@ -294,18 +292,11 @@ export default function TagihanSpp() {
                           : formatTanggal(item.tanggal_jatuh_tempo)}
                       </td>
                       <td className="p-4 text-center">
-                        {item.status === 'Lunas' ? (
-                          <button
-                            onClick={() => setSelectedInvoice(item)}
-                            className="mx-auto flex items-center justify-center gap-1 rounded-lg bg-blue-50 px-3 py-1.5 text-sm font-semibold text-[#1E3A8A] transition hover:bg-blue-100"
-                          >
-                            <FileText className="h-4 w-4" /> E-Kwitansi
-                          </button>
-                        ) : (
+                        <div className="flex flex-col items-center gap-2">
                           <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-700">
                             <XCircle className="h-3.5 w-3.5" /> Belum Bayar
                           </span>
-                        )}
+                        </div>
                       </td>
                     </tr>
                   )) : (
@@ -366,12 +357,14 @@ export default function TagihanSpp() {
                       {item.metode_pembayaran || '-'}
                     </td>
                     <td className="p-4 text-center">
-                      <button
-                        onClick={() => setSelectedInvoice(item)}
-                        className="mx-auto flex items-center justify-center gap-1 rounded-lg bg-blue-50 px-3 py-1.5 text-sm font-semibold text-[#1E3A8A] transition hover:bg-blue-100"
-                      >
-                        <FileText className="h-4 w-4" /> E-Kwitansi
-                      </button>
+                      <div className="flex flex-wrap items-center justify-center gap-2">
+                        <button
+                          onClick={() => setSelectedInvoice(item)}
+                          className="flex items-center justify-center gap-1 rounded-lg bg-blue-50 px-3 py-1.5 text-sm font-semibold text-[#1E3A8A] transition hover:bg-blue-100"
+                        >
+                          <FileText className="h-4 w-4" /> E-Kwitansi
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 )) : (
@@ -405,7 +398,6 @@ export default function TagihanSpp() {
           tanggal_pembayaran: selectedInvoice.tanggal_pembayaran
         } : null} 
       />
-      <FloatingWhatsApp />
     </DashboardLayout>
   );
 }
