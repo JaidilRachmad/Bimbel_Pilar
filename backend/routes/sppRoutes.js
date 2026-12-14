@@ -5,8 +5,7 @@ const express = require("express");
 const router = express.Router();
 const TagihanSppController = require("../controllers/sppController");
 const { authenticateToken, authorizeRoles } = require("../middleware/authMiddleware");
-const ADMIN_ROLE =  "admin";
-const SISWA_ROLE = "siswa";
+const ROLES = require("../utils/roles");
 
 router.use(authenticateToken);
 
@@ -20,16 +19,16 @@ router.use(authenticateToken);
  *     responses:
  *       200: { description: OK }
  *       401: { description: Belum login }
+ *       403: { description: Akses hanya untuk siswa }
  */
-// Endpoint khusus Siswa untuk melihat tagihan miliknya sendiri[cite: 46]
-router.get("/me", authorizeRoles(SISWA_ROLE), TagihanSppController.getMyTagihan);
+router.get("/me", authorizeRoles(ROLES.SISWA), TagihanSppController.getMyTagihan);
 
-router.use(authorizeRoles(ADMIN_ROLE));
+router.use(authorizeRoles(ROLES.ADMIN));
 /**
  * @swagger
  * tags:
  *   - name: Tagihan SPP
- *   - description: Manajemen tagihan dan pembayaran SPP (Khusus Admin)
+ *     description: Manajemen tagihan dan pembayaran SPP (khusus Admin)
  * components:
  *   schemas:
  *     TagihanSppInput:
@@ -39,10 +38,11 @@ router.use(authorizeRoles(ADMIN_ROLE));
  *       properties:
  *         siswa_id: { type: string, format: uuid, example: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11" }
  *         nominal: { type: number, example: 350000 }
- *         status: { type: string, enum: [BELUM_BAYAR, LUNAS], example: "BELUM_BAYAR" }
- *         bulan: { type: string, example: "Juni" }
+ *         status: { type: string, enum: ["Belum Bayar", "Lunas"], example: "Belum Bayar" }
+ *         bulan: { type: integer, minimum: 1, maximum: 12, example: 6 }
  *         tahun: { type: integer, example: 2026 }
  *         tanggal_jatuh_tempo: { type: string, format: date, example: "2026-06-10" }
+ *         is_blocked: { type: boolean, example: false }
  */
 
 /**
@@ -55,7 +55,7 @@ router.use(authorizeRoles(ADMIN_ROLE));
  *     parameters:
  *       - { in: query, name: page, schema: { type: integer, minimum: 1, default: 1 } }
  *       - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 100 } }
- *       - { in: query, name: status, schema: { type: string, enum: [BELUM_BAYAR, LUNAS] } }
+ *       - { in: query, name: status, schema: { type: string, enum: ["Belum Bayar", "Lunas"] } }
  *     responses:
  *       200: { description: OK }
  *       401: { description: Belum login }
@@ -101,8 +101,27 @@ router.put("/:id/bayar", TagihanSppController.bayarTagihan);
  * @swagger
  * /tagihan-spp/{id}/edit-tanggal:
  *   put:
- *     summary: Edit tanggal pembayaran invoice (Admin)
+ *     summary: Memperbarui tanggal pembayaran dan nominal tagihan (Admin)
  *     tags: [Tagihan SPP]
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [tanggal_pembayaran]
+ *             properties:
+ *               tanggal_pembayaran: { type: string, format: date, example: "2026-06-05" }
+ *               nominal: { type: number, example: 350000 }
+ *     responses:
+ *       200: { description: Data tagihan berhasil diperbarui }
+ *       400: { description: Tanggal pembayaran tidak valid }
+ *       401: { description: Belum login }
+ *       403: { description: Bukan admin }
+ *       404: { description: Tagihan tidak ditemukan }
  */
 router.put("/:id/edit-tanggal", TagihanSppController.editTanggal);
 
@@ -139,7 +158,22 @@ router.put("/:id/edit-tanggal", TagihanSppController.editTanggal);
 router.get("/:id", TagihanSppController.getById);
 router.put("/:id", TagihanSppController.update);
 router.delete("/:id", TagihanSppController.remove);
-router.put("/:id/edit-tanggal", TagihanSppController.editTanggal);
+
+/**
+ * @swagger
+ * /tagihan-spp/{id}/buka-blokir:
+ *   put:
+ *     summary: Membuka blokir akses siswa dari tagihan SPP (Admin)
+ *     tags: [Tagihan SPP]
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+ *     responses:
+ *       200: { description: Blokir akses berhasil dibuka }
+ *       401: { description: Belum login }
+ *       403: { description: Bukan admin }
+ *       404: { description: Tagihan tidak ditemukan }
+ */
 router.put('/:id/buka-blokir', TagihanSppController.bukaBlokir);
 
 module.exports = router;    

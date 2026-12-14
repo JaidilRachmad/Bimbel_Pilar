@@ -1,24 +1,17 @@
 "use strict";
-/**
- * ROUTES — Penilaian Siswa
- * Mengatur hak akses endpoint: Siswa (milik sendiri), tentor & Admin (CRUD dan Analisis Laporan).
- */
 require("dotenv").config();
 const express = require("express");
 const router = express.Router();
 const NilaiController = require("../controllers/nilaiController");
 const { authenticateToken, authorizeRoles } = require("../middleware/authMiddleware");
 const checkSpp = require("../middleware/checkSpp");
-
-const ADMIN_ROLE =  "admin";
-const SISWA_ROLE = "siswa";
-const TENTOR_ROLE = "tentor"
+const ROLES = require("../utils/roles");
 
 router.use(authenticateToken);
 
 /**
  * @swagger
- * /penilaian-siswa/me:
+ * /nilai/me:
  *   get:
  *     summary: Siswa melihat nilai dan progres belajar miliknya sendiri
  *     tags: [Penilaian Siswa]
@@ -26,29 +19,101 @@ router.use(authenticateToken);
  *     responses:
  *       200: { description: OK }
  *       401: { description: Belum login }
+ *       403: { description: Akses hanya untuk siswa }
  */
-// Endpoint khusus Siswa (hanya melihat nilai miliknya sendiri)
-router.get("/me", authorizeRoles(SISWA_ROLE), checkSpp, NilaiController.getMyNilai);
-router.get("/siswa/:siswaId", authorizeRoles(ADMIN_ROLE), NilaiController.getBySiswaId);
+router.get("/me", authorizeRoles(ROLES.SISWA), checkSpp, NilaiController.getMyNilai);
 
 /**
  * @swagger
- * /penilaian-siswa:
+ * /nilai/siswa/{siswaId}:
  *   get:
- *     summary: Daftar penilaian siswa (Akses tentor & Admin)
+ *     summary: Mendapatkan nilai berdasarkan ID siswa (Admin)
  *     tags: [Penilaian Siswa]
  *     security: [{ bearerAuth: [] }]
- *   post:
- *     summary: Input nilai siswa baru (Akses tentor)
- *     tags: [Penilaian Siswa]
- *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - { in: path, name: siswaId, required: true, schema: { type: string, format: uuid } }
+ *     responses:
+ *       200: { description: Daftar nilai siswa }
+ *       401: { description: Belum login }
+ *       403: { description: Akses hanya untuk admin }
+ *       404: { description: Siswa tidak ditemukan }
  */
-// Tentor dan Admin dapat membaca data nilai, sedangkan input hanya oleh Tentor
-router.get("/", authorizeRoles(TENTOR_ROLE, ADMIN_ROLE), NilaiController.getAll);
-router.post("/", authorizeRoles(TENTOR_ROLE), NilaiController.create);
+router.get("/siswa/:siswaId", authorizeRoles(ROLES.ADMIN), NilaiController.getBySiswaId);
 
-router.get("/:id", authorizeRoles(TENTOR_ROLE, ADMIN_ROLE), NilaiController.getById);
-router.put("/:id", authorizeRoles(TENTOR_ROLE), NilaiController.update);
-router.delete("/:id", authorizeRoles(TENTOR_ROLE), NilaiController.remove);
+/**
+ * @swagger
+ * /nilai:
+ *   get:
+ *     summary: Daftar nilai siswa (Tentor dan Admin)
+ *     tags: [Penilaian Siswa]
+ *     security: [{ bearerAuth: [] }]
+ *     responses:
+ *       200: { description: Daftar nilai siswa }
+ *       401: { description: Belum login }
+ *       403: { description: Akses ditolak }
+ *   post:
+ *     summary: Membuat penilaian siswa (Tentor)
+ *     tags: [Penilaian Siswa]
+ *     security: [{ bearerAuth: [] }]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             additionalProperties: true
+ *     responses:
+ *       201: { description: Penilaian berhasil dibuat }
+ *       400: { description: Data penilaian tidak valid }
+ *       401: { description: Belum login }
+ *       403: { description: Akses hanya untuk tentor }
+ */
+router.get("/", authorizeRoles(ROLES.TENTOR, ROLES.ADMIN), NilaiController.getAll);
+router.post("/", authorizeRoles(ROLES.TENTOR), NilaiController.create);
+
+/**
+ * @swagger
+ * /nilai/{id}:
+ *   parameters:
+ *     - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+ *   get:
+ *     summary: Detail penilaian siswa
+ *     tags: [Penilaian Siswa]
+ *     security: [{ bearerAuth: [] }]
+ *     responses:
+ *       200: { description: Detail penilaian }
+ *       401: { description: Belum login }
+ *       403: { description: Akses ditolak }
+ *       404: { description: Penilaian tidak ditemukan }
+ *   put:
+ *     summary: Memperbarui penilaian siswa (Tentor)
+ *     tags: [Penilaian Siswa]
+ *     security: [{ bearerAuth: [] }]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             additionalProperties: true
+ *     responses:
+ *       200: { description: Penilaian berhasil diperbarui }
+ *       400: { description: Data penilaian tidak valid }
+ *       401: { description: Belum login }
+ *       403: { description: Akses hanya untuk tentor }
+ *       404: { description: Penilaian tidak ditemukan }
+ *   delete:
+ *     summary: Menghapus penilaian siswa (Tentor)
+ *     tags: [Penilaian Siswa]
+ *     security: [{ bearerAuth: [] }]
+ *     responses:
+ *       200: { description: Penilaian berhasil dihapus }
+ *       401: { description: Belum login }
+ *       403: { description: Akses hanya untuk tentor }
+ *       404: { description: Penilaian tidak ditemukan }
+ */
+router.get("/:id", authorizeRoles(ROLES.TENTOR, ROLES.ADMIN), NilaiController.getById);
+router.put("/:id", authorizeRoles(ROLES.TENTOR), NilaiController.update);
+router.delete("/:id", authorizeRoles(ROLES.TENTOR), NilaiController.remove);
 
 module.exports = router;
