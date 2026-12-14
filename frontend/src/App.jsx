@@ -7,6 +7,7 @@ import SppBlocker from './components/SppBlocker';
 const LandingPage = lazy(() => import('./pages/LandingPage'))
 const LoginToken = lazy(() => import('./pages/LoginToken'))
 const LoginAdmin = lazy(() => import('./pages/LoginAdmin'))
+const ResetPassword = lazy(() => import('./pages/ResetPassword'))
 
 // siswa
 const DashboardSiswa = lazy(() => import('./pages/siswa/DashboardSiswa'))
@@ -40,6 +41,7 @@ export default function App() {
         <Suspense fallback={<PageLoader />}>
           <Routes>
             <Route path="/" element={<LandingPage />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
 
             <Route element={<GuestRoute />}>
               <Route path="/login" element={<LoginToken />} />
