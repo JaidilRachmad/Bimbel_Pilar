@@ -1,10 +1,6 @@
 import { Printer, ArrowLeft } from 'lucide-react';
 import logoPilar from '../assets/logo.png';
-
-const MONTHS = [
-  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
-];
+import { getMonthName } from '../utils/helper';
 
 export default function EKwitansi({ isOpen, onClose, data }) {
   if (!isOpen || !data) return null;
@@ -12,7 +8,7 @@ export default function EKwitansi({ isOpen, onClose, data }) {
   const formatRupiah = (angka) => {
     return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(angka);
   };
-  const periode = `${MONTHS[Number(data.bulan) - 1] || '-'} ${data.tahun || ''}`;
+  const periode = `${getMonthName(data.bulan)} ${data.tahun || ''}`;
 
   return (
     <div className="print-section fixed inset-0 bg-[#F8FAFC] z-50 overflow-y-auto print:bg-white print:static">
