@@ -169,7 +169,7 @@ export default function ManajemenSpp() {
   // Tombol tetap per siswa, tetapi hanya membuka tagihan bulan berjalan.
   const handleBukaBlokir = async (siswa) => {
     const tagihanBulanIni = getCurrentMonthBill(siswa.tagihan);
-    if (!tagihanBulanIni || !tagihanBulanIni.is_blocked || tagihanBulanIni.status === 'Lunas') return;
+    if (!tagihanBulanIni || !tagihanBulanIni.is_blocked) return;
 
     const konfirmasi = window.confirm(
       `Buka blokir SPP bulan ini untuk ${siswa.nama}?\n\nPastikan pembayaran sudah diverifikasi.`
@@ -207,7 +207,9 @@ export default function ManajemenSpp() {
     return acc;
   }, {});
 
-  const studentsList = Object.values(groupedByStudent);
+  const studentsList = Object.values(groupedByStudent).sort((first, second) => (
+    first.nama.localeCompare(second.nama, 'id', { sensitivity: 'base' })
+  ));
   const totalPages = Math.ceil(studentsList.length / PAGE_SIZE);
   const currentPage = Math.min(page, Math.max(totalPages, 1));
   const visibleStudents = studentsList.slice(
@@ -285,7 +287,7 @@ export default function ManajemenSpp() {
           ) : studentsList.length > 0 ? studentsList.map((siswa) => {
             const isAllLunas = siswa.tagihan.every((tagihan) => tagihan.status === 'Lunas');
             const tagihanBulanIni = getCurrentMonthBill(siswa.tagihan);
-            const hasBlockedBill = tagihanBulanIni?.is_blocked === true && tagihanBulanIni.status !== 'Lunas';
+            const hasBlockedBill = tagihanBulanIni?.is_blocked === true;
             const isExpanded = expandedStudents[siswa.siswa_id];
             return (
               <article key={siswa.siswa_id} className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
@@ -373,7 +375,7 @@ export default function ManajemenSpp() {
                     const isExpanded = expandedStudents[siswa.siswa_id];
                     const isAllLunas = siswa.tagihan.every(t => t.status === 'Lunas');
                     const tagihanBulanIni = getCurrentMonthBill(siswa.tagihan);
-                    const hasBlockedBill = tagihanBulanIni?.is_blocked === true && tagihanBulanIni.status !== 'Lunas';
+                    const hasBlockedBill = tagihanBulanIni?.is_blocked === true;
 
                     return (
                       <React.Fragment key={siswa.siswa_id}>
@@ -452,7 +454,7 @@ export default function ManajemenSpp() {
                                         <td className="p-3 text-sm font-medium text-gray-800 flex items-center gap-2">
                                           {new Date(spp.tahun, spp.bulan - 1).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}
                                           {/* Label Blokir Kecil (Hanya muncul jika belum lunas) */}
-                                          {spp.is_blocked && spp.status !== 'Lunas' && (
+                                          {spp.is_blocked && (
                                             <span className="px-2 py-0.5 bg-red-100 text-red-600 rounded text-[10px] font-bold">BLOKIR</span>
                                           )}
                                         </td>
