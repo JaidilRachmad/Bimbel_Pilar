@@ -92,7 +92,7 @@ export default function LoginToken() {
         </div>
 
         {error && <div className="alert alert-error" role="alert">{error}</div>}
-        {remainingAttempts !== null && !locked && (
+        {remainingAttempts !== null && (
           <div className="alert alert-info" role="status" aria-live="polite">
             Sisa percobaan: {remainingAttempts}
           </div>
