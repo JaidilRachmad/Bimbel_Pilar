@@ -20,6 +20,7 @@ export default function LoginAdmin() {
   const [remember, setRemember] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [sendingReset, setSendingReset] = useState(false)
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
   const [lockUntil, setLockUntil] = useState(0)
@@ -74,20 +75,31 @@ export default function LoginAdmin() {
   }
 
   async function handleForgotPassword() {
+    if (sendingReset || loading) return
+
     setError('')
     setInfo('')
     if (!email.trim()) {
       setError('Isi email terlebih dahulu, lalu klik "Lupa Password?".')
       return
     }
-    const { error: resetError } = await supabase.auth.resetPasswordForEmail(
-      email.trim().toLowerCase(),
-      { redirectTo: `${window.location.origin}/reset-password` }
-    )
-    if (resetError) {
+
+    setSendingReset(true)
+    try {
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(
+        email.trim().toLowerCase(),
+        { redirectTo: `${window.location.origin}/reset-password?flow=recovery` }
+      )
+
+      if (resetError) {
+        setError('Gagal mengirim email reset password. Coba lagi nanti.')
+      } else {
+        setInfo('Jika email terdaftar, tautan reset password telah dikirim.')
+      }
+    } catch {
       setError('Gagal mengirim email reset password. Coba lagi nanti.')
-    } else {
-      setInfo('Jika email terdaftar, tautan reset password telah dikirim.')
+    } finally {
+      setSendingReset(false)
     }
   }
 
@@ -107,10 +119,12 @@ export default function LoginAdmin() {
             onChange={(e) => {
               setEmail(e.target.value)
               setRemainingAttempts(null)
+              setError('')
+              setInfo('')
             }}
             placeholder="nama@email.com"
             autoComplete="username"
-            disabled={loading}
+            disabled={loading || sendingReset}
           />
         </div>
 
@@ -126,7 +140,7 @@ export default function LoginAdmin() {
             onChange={(e) => setPassword(e.target.value)}
             placeholder="••••••••"
             autoComplete="current-password"
-            disabled={loading}
+            disabled={loading || sendingReset}
           />
           <button
             type="button"
@@ -138,11 +152,24 @@ export default function LoginAdmin() {
           </button>
         </div>
 
+        <div className="field-label">
+          <span />
+          <button
+            type="button"
+            className="link-btn"
+            onClick={handleForgotPassword}
+            disabled={loading || sendingReset}
+          >
+            {sendingReset ? 'Mengirim tautan...' : 'Lupa Password?'}
+          </button>
+        </div>
+
         <label className="check-row">
           <input
             type="checkbox"
             checked={remember}
             onChange={(e) => setRemember(e.target.checked)}
+            disabled={loading || sendingReset}
           />
           Ingat saya di perangkat ini
         </label>
@@ -155,7 +182,7 @@ export default function LoginAdmin() {
           </div>
         )}
 
-        <button type="submit" className="btn-primary" disabled={loading || locked}>
+        <button type="submit" className="btn-primary" disabled={loading || locked || sendingReset}>
           {loading ? (
             <span className="spinner" />
           ) : locked ? (
