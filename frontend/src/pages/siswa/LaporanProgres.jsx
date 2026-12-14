@@ -4,13 +4,8 @@ import api from '../../services/api';
 import { getStudentGrades } from '../../services/laporanService';
 import logo from '../../assets/logo.png';
 import { ArrowLeft, BookOpen, Download, FileText, TrendingUp, MessageSquare } from 'lucide-react';
-import FloatingWhatsApp from '../../components/FloatingWhatsapp';
 import { formatGradeValue } from '../../utils/gradeUtils';
-
-const MONTH_NAMES = [
-  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
-];
+import { getMonthNumber } from '../../utils/helper';
 
 function getMonthKey(dateValue) {
   if (!dateValue) return null;
@@ -25,10 +20,8 @@ function getReportMonthKey(report) {
   const period = String(report.periode || '').trim().toLocaleLowerCase('id-ID');
   const match = period.match(/^([a-z]+)\s+(\d{4})$/);
   if (match) {
-    const monthIndex = MONTH_NAMES.findIndex(
-      (month) => month.toLocaleLowerCase('id-ID') === match[1],
-    );
-    if (monthIndex >= 0) return `${match[2]}-${String(monthIndex + 1).padStart(2, '0')}`;
+    const monthNumber = getMonthNumber(match[1]);
+    if (monthNumber) return `${match[2]}-${String(monthNumber).padStart(2, '0')}`;
   }
   return getMonthKey(report.created_at);
 }
@@ -405,7 +398,6 @@ export default function LaporanProgres() {
       </div>
         </>
       )}
-       <FloatingWhatsApp />
     </DashboardLayout>
   );
 }
