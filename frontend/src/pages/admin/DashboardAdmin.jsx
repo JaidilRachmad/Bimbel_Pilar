@@ -19,6 +19,7 @@ import DashboardLayout from '../../layouts/DashboardLayout';
 import { getAllKelas } from '../../services/kelasService';
 import { getAllTagihanSpp } from '../../services/tagihanSppService';
 import { getAllUsers } from '../../services/userService';
+import { getMonthNumber } from '../../utils/helper';
 
 const REFRESH_INTERVAL = 60_000;
 const MAX_UNPAID_PREVIEW = 5;
@@ -58,16 +59,12 @@ function getStudentName(bill) {
 }
 
 function formatBillPeriod(bill) {
-  const monthNames = [
-    'januari', 'februari', 'maret', 'april', 'mei', 'juni',
-    'juli', 'agustus', 'september', 'oktober', 'november', 'desember',
-  ];
   const rawMonth = String(bill.bulan ?? '').trim().toLocaleLowerCase('id-ID');
   const periodMatch = String(bill.periode ?? '').match(/(\d{4})[-/](\d{1,2})/);
   const monthYearMatch = rawMonth.match(/^(\d{4})[-/](\d{1,2})$/);
   const namedPeriodMatch = rawMonth.match(/^([a-z]+)\s+(\d{4})$/);
   const monthMatch = rawMonth.match(/^(?:\d{4}[-/])?(\d{1,2})$/);
-  const monthByName = monthNames.indexOf(namedPeriodMatch?.[1] || rawMonth) + 1;
+  const monthByName = getMonthNumber(namedPeriodMatch?.[1] || rawMonth) || 0;
   const month = monthMatch ? Number(monthMatch[1]) : monthByName;
   const rawYear = Number(bill.tahun);
   const periodYear = Number(

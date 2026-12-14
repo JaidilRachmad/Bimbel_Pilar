@@ -265,13 +265,17 @@ export default function DaftarPengguna() {
     return [...options.values()].sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
   }, [users]);
 
-  const filteredUsers = users.filter((user) => {
-    const matchesName = (user.nama ?? '').toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesKelas = activeTab !== 'siswa'
-      || !kelasFilter
-      || getUserKelas(user).some((kelas) => kelas.id === kelasFilter);
-    return matchesName && matchesKelas;
-  });
+  const filteredUsers = [...users]
+    .sort((first, second) => (
+      (first.nama ?? '').localeCompare(second.nama ?? '', 'id', { sensitivity: 'base' })
+    ))
+    .filter((user) => {
+      const matchesName = (user.nama ?? '').toLowerCase().includes(searchQuery.toLowerCase());
+      const matchesKelas = activeTab !== 'siswa'
+        || !kelasFilter
+        || getUserKelas(user).some((kelas) => kelas.id === kelasFilter);
+      return matchesName && matchesKelas;
+    });
   const totalPages = activeTab === 'siswa'
     ? Math.max(1, Math.ceil(filteredUsers.length / STUDENTS_PER_PAGE))
     : 1;

@@ -3,11 +3,7 @@
   import { getMyTagihanSpp } from '../services/tagihanSppService';
   import { AlertCircle, ArrowRight, Loader2 } from 'lucide-react';
   import SppWarning from './SppWarning';
-
-  const MONTHS = [
-    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
-  ];
+  import { getMonthName } from '../utils/helper';
 
   export default function SppBlocker({ children }) {
     const navigate = useNavigate();
@@ -28,11 +24,9 @@
           const tagihanBulanIni = fetchedItems.find((spp) =>
             Number(spp.bulan) === currentMonth && Number(spp.tahun) === currentYear
           );
-          const nunggak = isBlockPeriod && tagihanBulanIni && (
-            tagihanBulanIni.is_blocked !== undefined
-              ? tagihanBulanIni.is_blocked === true && tagihanBulanIni.status === 'Belum Bayar'
-              : tagihanBulanIni.status === 'Belum Bayar'
-          ) ? tagihanBulanIni : null;
+          const nunggak = isBlockPeriod && tagihanBulanIni?.is_blocked === true
+            ? tagihanBulanIni
+            : null;
 
           if (nunggak) {
             setIsLocked(true);
@@ -57,6 +51,8 @@
       );
     }
 
+    const isCurrentBillPaid = tagihan?.status === 'Lunas';
+
     return (
       <>
         <SppWarning />
@@ -79,7 +75,9 @@
                 </div>
                 <h2 className="text-xl font-bold text-red-800 mb-2">Akses Terbatas!</h2>
                 <p className="text-sm text-red-700">
-                  Anda memiliki tagihan SPP yang belum dibayar melewati batas waktu (tanggal 10).
+                  {isCurrentBillPaid
+                    ? 'Tagihan SPP bulan ini sudah lunas, tetapi akses bulan berjalan belum dibuka.'
+                    : 'Anda memiliki tagihan SPP bulan ini yang belum dibayar melewati batas waktu (tanggal 10).'}
                 </p>
               </div>
               
@@ -89,7 +87,7 @@
                   <div className="bg-gray-50 rounded-xl p-4 mb-6 border border-gray-200">
                     <div className="flex justify-between items-center mb-2">
                       <span className="text-sm text-gray-500">Tagihan:</span>
-                      <span className="font-bold text-gray-800">SPP {MONTHS[Number(tagihan.bulan) - 1] || '-'} {tagihan.tahun}</span>
+                      <span className="font-bold text-gray-800">SPP {getMonthName(tagihan.bulan)} {tagihan.tahun}</span>
                     </div>
                     <div className="flex justify-between items-center">
                       <span className="text-sm text-gray-500">Nominal:</span>
@@ -106,7 +104,7 @@
                   onClick={() => navigate('/siswa/spp')}
                   className="w-full bg-[#1E3A8A] text-white py-3 rounded-xl font-bold hover:bg-blue-900 transition flex items-center justify-center gap-2 shadow-sm"
                 >
-                  Cek Tagihan & Bayar Sekarang <ArrowRight className="w-4 h-4" />
+                  {isCurrentBillPaid ? 'Lihat Status SPP' : 'Cek Tagihan & Bayar Sekarang'} <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
             </div>

@@ -2,11 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getMyTagihanSpp } from '../services/tagihanSppService';
 import { AlertCircle, X } from 'lucide-react'; 
-
-const MONTHS = [
-  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
-];
+import { getMonthName } from '../utils/helper';
 
 export default function SppWarning() {
   const navigate = useNavigate();
@@ -77,7 +73,7 @@ export default function SppWarning() {
           <div className="bg-gray-50 rounded-xl p-4 mb-6 border border-gray-200">
             <div className="flex justify-between items-center mb-2">
               <span className="text-sm text-gray-500">Tagihan:</span>
-              <span className="font-bold text-gray-800">SPP {MONTHS[Number(tagihanNunggak.bulan) - 1] || '-'} {tagihanNunggak.tahun}</span>
+              <span className="font-bold text-gray-800">SPP {getMonthName(tagihanNunggak.bulan)} {tagihanNunggak.tahun}</span>
             </div>
             <div className="flex justify-between items-center">
               <span className="text-sm text-gray-500">Nominal:</span>

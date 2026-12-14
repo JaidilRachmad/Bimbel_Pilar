@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ArrowLeft, UserRoundPlus } from 'lucide-react'
+import { capitalizeNameWords } from '../../utils/nameUtils'
 
 export default function AddSiswaCard({
   kelasList,
@@ -47,6 +48,10 @@ export default function AddSiswaCard({
       setForm((current) => ({ ...current, noTelp: phone }))
       return
     }
+    if (name === 'nama' || name === 'extraField') {
+      setForm((current) => ({ ...current, [name]: capitalizeNameWords(value) }))
+      return
+    }
     setForm((current) => ({ ...current, [name]: value }))
   }
 
@@ -64,9 +69,9 @@ export default function AddSiswaCard({
 
     onSubmit({
       role: 'siswa',
-      nama: form.nama.trim(),
+      nama: capitalizeNameWords(form.nama.trim()),
       noTelp: form.noTelp.trim(),
-      extraField: form.extraField.trim(),
+      extraField: capitalizeNameWords(form.extraField.trim()),
       kelasId: form.kelasId,
       tanggalMulaiBelajar: form.tanggalMulaiBelajar,
       paket: form.paket,
