@@ -1,8 +1,4 @@
 "use strict";
-/**
- * MODEL (MVC) — Laporan Progres Belajar
- * Tugas: Berinteraksi dengan database Supabase, aturan bisnis, dan query data laporan progres.
- */
 const supabase = require("../config/supabaseClient");
 const AppError = require("../utils/AppError");
 
@@ -41,7 +37,6 @@ function pickWritable(input = {}) {
 class LaporanProgresModel {
     static WRITABLE_FIELDS = WRITABLE_FIELDS;
 
-    // Admin & Siswa: Mengambil data dengan paginasi dan filter opsional
     static async getPaginated({ page, limit, siswa_id, periode }) {
         const offset = (page - 1) * limit;
         let query = supabase.from(TABLE).select(COLUMNS, { count: "exact" });
@@ -79,7 +74,6 @@ class LaporanProgresModel {
         }
     }
 
-    // Mengambil data berdasarkan ID (untuk detail / unduh laporan)
     static async getById(id) {
         const { data, error } = await supabase.from(TABLE).select(COLUMNS).eq("id", id).maybeSingle();
         if (error) throw error;
@@ -87,7 +81,6 @@ class LaporanProgresModel {
         return data;
     }
 
-    // Siswa: Mengambil daftar laporan miliknya sendiri
     static async getBySiswaId(siswaId) {
         const { data, error } = await supabase
             .from(TABLE)
@@ -99,12 +92,10 @@ class LaporanProgresModel {
         return data;
     }
 
-    // Admin: Membuat laporan progres baru
     static async create(input) {
         return LaporanProgresModel.saveGeneratedReport(input);
     }
 
-    // Admin: Memperbarui laporan progres
     static async update(id, input) {
         const payload = {
             ...pickWritable(input),
@@ -122,7 +113,6 @@ class LaporanProgresModel {
         return data;
     }
 
-    // Admin: Menghapus laporan progres
     static async remove(id) {
         const { data, error } = await supabase
             .from(TABLE)
@@ -135,9 +125,7 @@ class LaporanProgresModel {
         if (!data) throw AppError.notFound(NOT_FOUND);
     }
 
-    // Ambil data siswa lengkap dengan kelas dan histori nilai untuk bahan prompt AI
     static async getStudentWithAcademicData(siswaId, periodeKey) {
-        // 1. Cek profil siswa di siswa_profile
         let { data: siswa, error: siswaErr } = await supabase
             .from("siswa_profile")
             .select("id, nama, nama_wali, no_telp")
@@ -146,7 +134,6 @@ class LaporanProgresModel {
 
         if (siswaErr) throw siswaErr;
 
-        // Jika tidak ditemukan di siswa_profile, periksa tabel profiles
         if (!siswa) {
             const { data: profile, error: profErr } = await supabase
                 .from("profiles")
@@ -167,7 +154,6 @@ class LaporanProgresModel {
             };
         }
 
-        // 2. Ambil info kelas dari kelas_siswa
         const { data: kelasSiswa, error: kelasErr } = await supabase
             .from("kelas_siswa")
             .select("kelas_id, kelas:kelas_id (id, nama_kelas, jenjang)")
@@ -179,7 +165,6 @@ class LaporanProgresModel {
             throw AppError.internal(`Gagal mengambil kelas siswa: ${kelasErr.message}`);
         }
 
-        // 3. Ambil nilai dan catatan tentor dari penilaian_siswa
         const { data: nilaiList, error: nilaiErr } = await supabase
             .from("penilaian_siswa")
             .select(`
@@ -228,7 +213,6 @@ class LaporanProgresModel {
         };
     }
 
-    // Simpan atau perbarui satu laporan per siswa dan periode
     static async saveGeneratedReport({ siswa_id, periode, catatan_wali_kelas, saran_pengembangan, nilai_id }) {
         const { data: existingSiswa, error: siswaError } = await supabase
             .from("siswa_profile")

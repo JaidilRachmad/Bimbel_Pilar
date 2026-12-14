@@ -1,8 +1,5 @@
 "use strict";
-/**
- * CONTROLLER (MVC) — Penilaian Siswa
- * Tugas: baca request -> validasi format input -> panggil model -> kirim response.
- */
+
 const PenilaianSiswaModel = require("../models/nilaiModel");
 const AppError = require("../utils/AppError");
 const { asyncHandler, sendSuccess } = require("../utils/http");
@@ -34,7 +31,7 @@ function validateBody(body) {
 
     const errors = [];
     if (Object.keys(body).some((key) => !PenilaianSiswaModel.WRITABLE_FIELDS.includes(key))) {
-        errors.push("Terdapat field yang tidak diizinkan"); // Cegah mass assignment
+        errors.push("Terdapat field yang tidak diizinkan"); 
     }
 
     if (!UUID_PATTERN.test(body.sesi_id || "")) {

@@ -1,8 +1,5 @@
 "use strict";
-/**
- * CONTROLLER (MVC) — Jadwal & Materi Belajar
- * Tugas: baca request -> validasi format input -> panggil model -> kirim response.
- */
+
 const JadwalMateriModel = require("../models/jadwalMateriModel");
 const AppError = require("../utils/AppError");
 const { asyncHandler, sendSuccess } = require("../utils/http");
@@ -36,7 +33,7 @@ function validateBody(body) {
 
     const errors = [];
     if (Object.keys(body).some((key) => !JadwalMateriModel.WRITABLE_FIELDS.includes(key))) {
-        errors.push("Terdapat field yang tidak diizinkan"); // Cegah mass assignment
+        errors.push("Terdapat field yang tidak diizinkan");
     }
 
     if (!UUID_PATTERN.test(body.kelas_id || "")) {
@@ -128,7 +125,6 @@ const JadwalMateriController = {
         const id = validateId(req.params);
         const data = await JadwalMateriModel.getById(id);
 
-        // Validasi hak akses siswa berdasarkan kelas yang terdaftar di tabel kelas_siswa[cite: 1, 8, 20]
         if (req.user.role === "siswa") {
             const siswaId = req.user.siswa_id || req.user.id;
             const { data: checkKelas } = await supabase
@@ -172,5 +168,3 @@ const JadwalMateriController = {
 };
 
 module.exports = JadwalMateriController;
-
-// halo

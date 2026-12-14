@@ -1,8 +1,4 @@
 "use strict";
-/**
- * CONTROLLER (MVC) — Laporan Progres Belajar
- * Tugas: baca request -> validasi format input -> panggil model -> kirim response.
- */
 const LaporanProgresModel = require("../models/laporanProgresModel");
 const aiReportService = require("../services/aiReportService");
 const AppError = require("../utils/AppError");
@@ -33,7 +29,7 @@ function validateBody(body) {
 
     const errors = [];
     if (Object.keys(body).some((key) => !LaporanProgresModel.WRITABLE_FIELDS.includes(key))) {
-        errors.push("Terdapat field yang tidak diizinkan"); // Cegah mass assignment
+        errors.push("Terdapat field yang tidak diizinkan"); 
     }
 
     if (!UUID_PATTERN.test(body.siswa_id || "")) {
@@ -128,7 +124,6 @@ const LaporanProgresController = {
         const id = validateId(req.params);
         const data = await LaporanProgresModel.getById(id);
 
-        // Jika user adalah siswa, pastikan hanya mengunduh miliknya sendiri
         if (req.user.role === "siswa") {
             const siswaId = req.user.siswa_id || req.user.id;
             if (data.siswa_id !== siswaId) {
@@ -155,7 +150,6 @@ const LaporanProgresController = {
         return sendSuccess(res, "Laporan progres berhasil dihapus", null, 200);
     }),
 
-    // Admin: Hanya men-generate teks AI tanpa langsung menyimpan ke DB
     generateReport: asyncHandler(async (req, res) => {
         const siswaId = req.params.siswaId || req.params.id;
         if (!siswaId || !UUID_PATTERN.test(siswaId)) {
@@ -170,7 +164,6 @@ const LaporanProgresController = {
             throw AppError.badRequest("periode_key harus berformat YYYY-MM.");
         }
 
-        // Ambil data siswa & nilai
         const studentData = await LaporanProgresModel.getStudentWithAcademicData(siswaId, periodeKey);
         if (!studentData) {
             throw AppError.notFound("Data siswa tidak ditemukan.");
@@ -196,14 +189,12 @@ const LaporanProgresController = {
         const currentPeriod = new Date().toLocaleDateString("id-ID", { month: "long", year: "numeric" });
         const periode = requestedPeriode || currentPeriod;
 
-        // Panggil AI untuk menghasilkan laporan
         const aiResult = await aiReportService.generateStudentProgressReport({
             student: studentData,
             grades,
             periode,
         });
 
-        // Kembalikan teks hasil generate ke frontend tanpa menyimpannya dulu
         return sendSuccess(res, "Laporan berhasil digenerate oleh AI.", {
             periode,
             catatan_wali_kelas: aiResult.catatan_wali_kelas,

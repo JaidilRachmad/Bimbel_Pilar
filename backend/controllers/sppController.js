@@ -67,7 +67,7 @@ function validateBody(body) {
         bulan,
         tahun,
         tanggal_jatuh_tempo: body.tanggal_jatuh_tempo || null,
-        is_blocked: body.is_blocked // Izinkan update is_blocked
+        is_blocked: body.is_blocked 
     };
 }
 
@@ -180,7 +180,6 @@ const TagihanSppController = {
 
         if (errorInvoice) throw AppError.internal("Gagal membuat invoice");
 
-        // Update status menjadi Lunas DAN otomatis buka blokir
         await TagihanSppModel.update(id, { status: 'Lunas', is_blocked: false });
 
         return sendSuccess(res, 200, { 
@@ -192,6 +191,16 @@ const TagihanSppController = {
 
     bukaBlokir: asyncHandler(async (req, res) => {
         const id = validateId(req.params);
+        const tagihan = await TagihanSppModel.getById(id);
+        const today = new Date();
+        const isCurrentMonth =
+            Number(tagihan.bulan) === today.getMonth() + 1 &&
+            Number(tagihan.tahun) === today.getFullYear();
+
+        if (!isCurrentMonth) {
+            throw AppError.badRequest("Hanya tagihan bulan berjalan yang dapat dibuka blokirnya.");
+        }
+
         const data = await TagihanSppModel.bukaBlokir(id);
         
         if (!data) throw AppError.notFound("Tagihan tidak ditemukan");

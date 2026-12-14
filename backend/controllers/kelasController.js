@@ -45,10 +45,9 @@ function validateBody(body) {
 
     const errors = [];
     if (Object.keys(body).some((key) => !KelasModel.WRITABLE_FIELDS.includes(key))) {
-        errors.push("Terdapat field yang tidak diizinkan"); // cegah mass assignment
+        errors.push("Terdapat field yang tidak diizinkan"); 
     }
 
-    // --- harga ---
     let harga;
     if (body.harga === undefined || body.harga === null || body.harga === "") {
         errors.push("harga wajib diisi");
