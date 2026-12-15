@@ -29,15 +29,13 @@ function getErrorMessage(error, fallback) {
   return error.response?.data?.message || error.message || fallback;
 }
 
-function getMonthKey(date) {
-  return /^\d{4}-\d{2}/.test(date || '') ? date.slice(0, 7) : null;
-}
+const SESSION_PAGE_LIMIT = 10;
 
 async function getAllSessions(kelasId) {
-  const first = await getJadwalSesi({ kelas_id: kelasId, page: 1, limit: 100 });
+  const first = await getJadwalSesi({ kelas_id: kelasId, page: 1, limit: SESSION_PAGE_LIMIT });
   const sessions = [...(first.data || [])];
   for (let page = 2; page <= (first.meta?.total_pages || 1); page += 1) {
-    const next = await getJadwalSesi({ kelas_id: kelasId, page, limit: 100 });
+    const next = await getJadwalSesi({ kelas_id: kelasId, page, limit: SESSION_PAGE_LIMIT });
     sessions.push(...(next.data || []));
   }
   return sessions;
@@ -50,7 +48,6 @@ export default function DetailKelasTentor() {
   const [mapelTabs, setMapelTabs] = useState([]);
   const [activeTab, setActiveTab] = useState('');
   const [allSessions, setAllSessions] = useState([]);
-  const [selectedMonth, setSelectedMonth] = useState('all');
   const [loading, setLoading] = useState(true);
   const [loadedKelasId, setLoadedKelasId] = useState(null);
   const [loadingSessions, setLoadingSessions] = useState(false);
@@ -71,7 +68,6 @@ export default function DetailKelasTentor() {
         const assignment = kelasAssignments[0];
         if (!active) return;
         setAllSessions([]);
-        setSelectedMonth('all');
         setLoadingSessions(false);
         setSelectedKelas(assignment
           ? { ...assignment, kelas: getAssignmentKelas(assignment) }
@@ -123,31 +119,6 @@ export default function DetailKelasTentor() {
   const sessions = useMemo(
     () => allSessions.filter((session) => sameMapelName(session.mata_pelajaran, activeTab)),
     [allSessions, activeTab],
-  );
-
-  const monthOptions = useMemo(() => {
-    const keys = new Set();
-    sessions.forEach((session) => {
-      const key = getMonthKey(session.tanggal);
-      if (key) keys.add(key);
-    });
-    return [...keys]
-      .sort((first, second) => second.localeCompare(first))
-      .map((key) => {
-        const [year, month] = key.split('-').map(Number);
-        return {
-          key,
-          label: new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' })
-            .format(new Date(year, month - 1, 1)),
-        };
-      });
-  }, [sessions]);
-
-  const filteredSessions = useMemo(
-    () => (selectedMonth === 'all'
-      ? sessions
-      : sessions.filter((session) => getMonthKey(session.tanggal) === selectedMonth)),
-    [sessions, selectedMonth],
   );
 
   useEffect(() => {
@@ -372,10 +343,7 @@ export default function DetailKelasTentor() {
                 <button
                   key={mapel.id}
                   type="button"
-                  onClick={() => {
-                    setActiveTab(mapel.nama);
-                    setSelectedMonth('all');
-                  }}
+                  onClick={() => setActiveTab(mapel.nama)}
                   className={`whitespace-nowrap border-b-2 pb-3 text-sm font-semibold ${
                     activeTab === mapel.nama ? 'border-blue-600 text-blue-700' : 'border-transparent text-gray-500'
                   }`}
@@ -394,55 +362,31 @@ export default function DetailKelasTentor() {
                 <div className="flex items-center justify-center gap-2 py-12 text-sm text-gray-500">
                   <LoaderCircle className="h-5 w-5 animate-spin" /> Memuat sesi...
                 </div>
+              ) : sessions.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-gray-300 py-12 text-center">
+                  <CalendarPlus className="mx-auto h-8 w-8 text-gray-400" />
+                  <p className="mt-3 text-sm font-medium text-gray-600">Belum ada sesi untuk {activeTab}</p>
+                </div>
               ) : (
-                <>
-                  <div className="mb-5 max-w-xs">
-                    <label htmlFor="tentor-session-month" className="mb-2 block text-xs font-bold uppercase tracking-wide text-gray-500">
-                      Pilih bulan
-                    </label>
-                    <select
-                      id="tentor-session-month"
-                      value={selectedMonth}
-                      onChange={(event) => setSelectedMonth(event.target.value)}
-                      className="min-h-11 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-800 shadow-sm focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"
-                    >
-                      <option value="all">Semua bulan</option>
-                      {monthOptions.map(({ key, label }) => (
-                        <option key={key} value={key}>{label}</option>
-                      ))}
-                    </select>
-                  </div>
-                  {sessions.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-gray-300 py-12 text-center">
-                      <CalendarPlus className="mx-auto h-8 w-8 text-gray-400" />
-                      <p className="mt-3 text-sm font-medium text-gray-600">Belum ada sesi untuk {activeTab}</p>
+                <div className="space-y-3">
+                  {sessions.map((session) => (
+                    <div key={session.id} className="flex flex-col gap-3 rounded-xl border border-gray-200 p-4 sm:flex-row sm:items-center sm:justify-between">
+                      <div>
+                        <p className="font-bold text-gray-900">{session.materi || 'Sesi pembelajaran'}</p>
+                        <p className="mt-1 text-sm text-gray-500">
+                          {session.tanggal || '-'} • {session.jam_mulai || '-'} - {session.jam_selesai || '-'}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setSessionForNilai(session)}
+                        className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-bold text-white hover:bg-blue-800"
+                      >
+                        Input Nilai
+                      </button>
                     </div>
-                  ) : filteredSessions.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-gray-300 py-12 text-center text-sm text-gray-500">
-                      Tidak ada sesi pada bulan yang dipilih.
-                    </div>
-                  ) : (
-                    <div className="space-y-3">
-                      {filteredSessions.map((session) => (
-                        <div key={session.id} className="flex flex-col gap-3 rounded-xl border border-gray-200 p-4 sm:flex-row sm:items-center sm:justify-between">
-                          <div>
-                            <p className="font-bold text-gray-900">{session.materi || 'Sesi pembelajaran'}</p>
-                            <p className="mt-1 text-sm text-gray-500">
-                              {session.tanggal || '-'} • {session.jam_mulai || '-'} - {session.jam_selesai || '-'}
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setSessionForNilai(session)}
-                            className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-bold text-white hover:bg-blue-800"
-                          >
-                            Input Nilai
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </>
+                  ))}
+                </div>
               )}
             </div>
           </div>

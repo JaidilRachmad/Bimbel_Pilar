@@ -23,7 +23,7 @@ const DEFAULT_CLASS_LEVEL_STYLE = {
   icon: 'bg-gray-100 text-gray-600',
 };
 
-function getClassLevel(kelas) {
+export function getClassLevel(kelas) {
   const match = /\b(?:kelas\s*)?(1|2|3|4|5|6|7|8|9|ix|viii|vii|vi|iv|v|iii|ii|i)(?:\s*[a-z])?\b/i.exec(kelas.nama_kelas || '');
   if (!match) return null;
 
