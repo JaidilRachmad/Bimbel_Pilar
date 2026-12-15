@@ -112,6 +112,7 @@ class JadwalMateriModel {
             .select("id")
             .eq("kelas_id", kelasId)
             .eq("tentor_id", tentorId)
+            .limit(1)
             .maybeSingle();
         if (error) throw error;
         if (!data) throw AppError.forbidden("Kelas ini tidak termasuk kelas yang Anda ampu.");
