@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import DashboardLayout from '../../layouts/DashboardLayout'
 import { getKelasMy } from '../../services/kelasTentorService'
 import {
@@ -31,8 +31,9 @@ import {
 } from 'lucide-react'
 import { formatGradeValue, parseGradeInput } from '../../utils/gradeUtils'
 import { groupKelasTentorAssignments, sameMapelName } from '../../utils/tentorMapelUtils'
-import { getClassCardStyle } from '../../utils/classCardStyles'
+import { getClassCardStyle, getClassLevel } from '../../utils/classCardStyles'
 import { getMapelColorClass } from '../../utils/mapelColors'
+import { capitalizeNameWords } from '../../utils/nameUtils'
 
 const EMPTY_SESSION = {
   materi: '',
@@ -52,6 +53,10 @@ function formatTanggal(tanggal) {
     month: 'short',
     year: 'numeric',
   }).format(new Date(`${tanggal}T00:00:00`))
+}
+
+function getMonthKey(tanggal) {
+  return /^\d{4}-\d{2}/.test(tanggal || '') ? tanggal.slice(0, 7) : null
 }
 
 function getStudentName(enrollment) {
@@ -84,6 +89,7 @@ export default function DashboardTentor() {
   const [selectedKelas, setSelectedKelas] = useState(null)
   const [activeTab, setActiveTab] = useState('')
   const [sessions, setSessions] = useState([])
+  const [selectedMonthByTab, setSelectedMonthByTab] = useState({})
   const [loadingSessions, setLoadingSessions] = useState(false)
   const [sessionError, setSessionError] = useState('')
   const [expandedSessionId, setExpandedSessionId] = useState(null)
@@ -108,9 +114,46 @@ export default function DashboardTentor() {
   const [materiLink, setMateriLink] = useState('')
   const [savingMateri, setSavingMateri] = useState(false)
   const [materiError, setMateriError] = useState('')
+  const sortedKelasList = useMemo(
+    () => [...kelasList].sort((first, second) => {
+      const firstLevel = getClassLevel(first.kelas) ?? Number.MAX_SAFE_INTEGER
+      const secondLevel = getClassLevel(second.kelas) ?? Number.MAX_SAFE_INTEGER
+      return firstLevel - secondLevel
+        || first.kelas.nama_kelas.localeCompare(second.kelas.nama_kelas, 'id', {
+          numeric: true,
+          sensitivity: 'base',
+        })
+    }),
+    [kelasList],
+  )
   const studentCount = new Set(
     (selectedKelas?.kelas?.kelas_siswa || []).map(getStudentId).filter(Boolean),
   ).size
+  const selectedMonth = selectedMonthByTab[activeTab] || 'all'
+  const monthOptions = useMemo(() => {
+    const sessionsByMonth = new Map()
+    sessions.forEach((session) => {
+      const key = getMonthKey(session.tanggal)
+      if (key) sessionsByMonth.set(key, (sessionsByMonth.get(key) || 0) + 1)
+    })
+    return [...sessionsByMonth.entries()]
+      .sort(([first], [second]) => second.localeCompare(first))
+      .map(([key, count]) => {
+        const [year, month] = key.split('-').map(Number)
+        return {
+          key,
+          count,
+          label: new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' })
+            .format(new Date(year, month - 1, 1)),
+        }
+      })
+  }, [sessions])
+  const filteredSessions = useMemo(
+    () => (selectedMonth === 'all'
+      ? sessions
+      : sessions.filter((session) => getMonthKey(session.tanggal) === selectedMonth)),
+    [sessions, selectedMonth],
+  )
 
   useEffect(() => {
     let active = true
@@ -267,7 +310,7 @@ export default function DashboardTentor() {
     kelas_id: selectedKelas.kelas_id,
     tentor_id: selectedKelas.tentor_id,
     mata_pelajaran: activeTab,
-    materi: form.materi.trim(),
+    materi: capitalizeNameWords(form.materi.trim()),
     tanggal: form.tanggal,
     jam_mulai: form.jam_mulai,
     jam_selesai: form.jam_selesai,
@@ -461,6 +504,7 @@ export default function DashboardTentor() {
   const openClass = (item) => {
     setSelectedKelas(item)
     setActiveTab(item.mapelTabs[0]?.nama || '')
+    setSelectedMonthByTab({})
     setSessions([])
     setExpandedSessionId(null)
     setSessionError('')
@@ -482,7 +526,7 @@ export default function DashboardTentor() {
         <div className="space-y-4 p-4 sm:p-6">
           <div>
             <label htmlFor="session-topic" className="mb-1.5 block text-sm font-semibold text-slate-700">Topik sesi</label>
-            <input id="session-topic" autoFocus value={sessionForm.materi} onChange={(event) => setSessionForm({ ...sessionForm, materi: event.target.value })} placeholder="Contoh: Persamaan linear" className={inputClass} />
+            <input id="session-topic" autoFocus value={sessionForm.materi} onChange={(event) => setSessionForm({ ...sessionForm, materi: capitalizeNameWords(event.target.value) })} placeholder="Contoh: Persamaan linear" className={inputClass} />
           </div>
           <div className="grid gap-4 sm:grid-cols-3">
             <div className="sm:col-span-1">
@@ -688,7 +732,7 @@ export default function DashboardTentor() {
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {kelasList.map((item) => {
+          {sortedKelasList.map((item) => {
             const levelStyle = getClassCardStyle(item.kelas)
             return (
               <button
@@ -750,10 +794,31 @@ export default function DashboardTentor() {
           <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="text-lg font-bold text-slate-900">{activeTab ? `Jadwal sesi ${activeTab}` : 'Mapel belum ditugaskan'}</h2>
-              {activeTab && <p className="mt-1 text-sm text-slate-500">{sessions.length} sesi terjadwal</p>}
+              {activeTab && <p className="mt-1 text-sm text-slate-500">{filteredSessions.length} sesi ditampilkan</p>}
             </div>
             {activeTab && <button onClick={openCreateSession} className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-blue-800"><CalendarPlus className="h-4 w-4" />Tambah sesi</button>}
           </div>
+          {activeTab && (
+            <div className="mb-5 max-w-sm">
+              <label htmlFor="dashboard-session-month" className="mb-2 block text-xs font-bold uppercase tracking-wide text-slate-500">
+                Filter bulan
+              </label>
+              <select
+                id="dashboard-session-month"
+                value={selectedMonth}
+                onChange={(event) => setSelectedMonthByTab((current) => ({
+                  ...current,
+                  [activeTab]: event.target.value,
+                }))}
+                className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-800 shadow-sm focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"
+              >
+                <option value="all">Semua bulan ({sessions.length} sesi)</option>
+                {monthOptions.map(({ key, label, count }) => (
+                  <option key={key} value={key}>{label} ({count} sesi)</option>
+                ))}
+              </select>
+            </div>
+          )}
           {sessionError && <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{sessionError}</div>}
           {gradeProgressError && <div role="alert" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">Progres input nilai tidak dapat dimuat: {gradeProgressError}</div>}
           {selectedKelas.mapelTabs.length === 0 ? (
@@ -768,13 +833,17 @@ export default function DashboardTentor() {
               <h3 className="mt-3 font-bold text-slate-900">Belum ada sesi</h3>
               <p className="mt-1 text-sm text-slate-500">Tambahkan sesi pertama untuk {activeTab} di kelas ini.</p>
             </div>
+          ) : filteredSessions.length === 0 ? (
+            <div className="rounded-3xl border border-dashed border-slate-300 bg-slate-50/70 px-6 py-14 text-center text-sm text-slate-500">
+              Tidak ada sesi pada bulan yang dipilih.
+            </div>
           ) : (
             <div className="space-y-4">
               {(() => {
                 const studentCount = new Set(
                   (selectedKelas.kelas.kelas_siswa || []).map(getStudentId).filter(Boolean),
                 ).size
-                return sessions.map((session) => {
+                return filteredSessions.map((session) => {
                   const expanded = expandedSessionId === session.id
                   const gradedCount = Math.min(gradeCountsBySession[session.id] || 0, studentCount)
                   const gradeProgress = studentCount
