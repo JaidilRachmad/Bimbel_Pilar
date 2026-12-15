@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import DashboardLayout from '../../layouts/DashboardLayout';
 import { createKelas, deleteKelas, getAllKelas, updateKelas } from '../../services/kelasService';
 import AddKelasCard from '../../components/admin/AddKelasCard';
+import { getMapelColorClass, MAPEL_ORDER } from '../../utils/mapelColors';
 import { 
   Plus, Users, School, BookOpen, AlertTriangle,
   Filter, FileUp, FileDown, Edit, Trash2, Info, LoaderCircle
@@ -10,17 +11,6 @@ import {
 const KAPASITAS_KELAS = 16;
 const LIMIT_KELAS = 10;
 const NO_MAPEL = '__no_mapel__';
-const MAPEL_ORDER = ['bahasa indonesia', 'matematika', 'ipa', 'bahasa inggris'];
-const MAPEL_COLORS = [
-  'bg-blue-100 text-blue-800 ring-blue-200',
-  'bg-emerald-100 text-emerald-800 ring-emerald-200',
-  'bg-amber-100 text-amber-800 ring-amber-200',
-  'bg-violet-100 text-violet-800 ring-violet-200',
-  'bg-rose-100 text-rose-800 ring-rose-200',
-  'bg-cyan-100 text-cyan-800 ring-cyan-200',
-  'bg-orange-100 text-orange-800 ring-orange-200',
-  'bg-indigo-100 text-indigo-800 ring-indigo-200',
-];
 
 function getAssignmentMapel(assignment) {
   const mapel = Array.isArray(assignment.mapel) ? assignment.mapel[0] : assignment.mapel;
@@ -68,9 +58,9 @@ export default function DaftarKelas() {
   }, [kelasList]);
 
   const mapelColorById = useMemo(() => new Map(
-    mapelLegend.map((mapel, index) => [
+    mapelLegend.map((mapel) => [
       mapel.id,
-      MAPEL_COLORS[index % MAPEL_COLORS.length],
+      getMapelColorClass(mapel.nama),
     ])
   ), [mapelLegend]);
 

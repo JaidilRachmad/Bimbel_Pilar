@@ -7,13 +7,13 @@ import { getAllKelas } from '../../services/kelasService';
 import { getAllUsers } from '../../services/userService';
 import { getKelasSessions } from '../../services/jadwalMateriService';
 import { formatGradeValue } from '../../utils/gradeUtils';
+import { getClassCardStyle } from '../../utils/classCardStyles';
 import {
   ArrowLeft, Check, CheckCircle2, ChevronRight,
   AlertCircle, CalendarDays, ClipboardCheck, Edit3, LoaderCircle, Save, School, Search, Sparkles, User, Users
 } from 'lucide-react';
 
 const LIMIT_SISWA = 10;
-
 const currentPeriod = () => new Date().toLocaleDateString('id-ID', {
   month: 'long',
   year: 'numeric',
@@ -100,6 +100,7 @@ export default function NilaiReport() {
   const [kelasList, setKelasList] = useState([]);
   const [studentReportIds, setStudentReportIds] = useState(new Set());
   const [periodReportIds, setPeriodReportIds] = useState(new Map());
+  const [selectedJenjang, setSelectedJenjang] = useState('Semua Kelas');
   const [selectedKelas, setSelectedKelas] = useState(null);
   const [selectedMonth, setSelectedMonth] = useState(null);
   const [monthList, setMonthList] = useState([]);
@@ -390,6 +391,14 @@ export default function NilaiReport() {
     }
   };
 
+  const jenjangFilters = [
+    { label: 'Semua Kelas', count: kelasList.length },
+    { label: 'SD', count: kelasList.filter((kelas) => kelas.jenjang === 'SD').length },
+    { label: 'SMP', count: kelasList.filter((kelas) => kelas.jenjang === 'SMP').length },
+  ];
+  const visibleKelasList = kelasList.filter((kelas) => (
+    selectedJenjang === 'Semua Kelas' || kelas.jenjang === selectedJenjang
+  ));
   const siswaKelas = selectedKelas?.kelas_siswa || [];
   const filteredSiswa = siswaKelas.filter((membership) => (
     (membership.siswa_profile?.nama || '').toLowerCase().includes(searchSiswa.trim().toLowerCase())
@@ -427,6 +436,31 @@ export default function NilaiReport() {
           <div className="mb-6">
             <h1 className="text-2xl font-bold text-gray-900">Nilai &amp; Report</h1>
             <p className="mt-1 text-gray-500">Pilih kelas untuk melihat daftar siswa dan laporan belajarnya.</p>
+            <div className="mt-4 flex flex-wrap items-center gap-2" aria-label="Filter jenjang kelas">
+              {jenjangFilters.map(({ label, count }) => {
+                const isSelected = selectedJenjang === label;
+                return (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={() => setSelectedJenjang(label)}
+                    aria-pressed={isSelected}
+                    className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition ${
+                      isSelected
+                        ? 'border-blue-600 bg-blue-600 text-white shadow-sm'
+                        : 'border-gray-200 bg-white text-gray-600 hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700'
+                    }`}
+                  >
+                    {label}
+                    <span className={`rounded-full px-2 py-0.5 text-xs ${
+                      isSelected ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-500'
+                    }`}>
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {error && (
@@ -444,33 +478,44 @@ export default function NilaiReport() {
               Belum ada data kelas.
             </div>
           ) : (
-            <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-              {kelasList.map((kelas) => (
-                <button
-                  key={kelas.id}
-                  type="button"
-                  onClick={() => {
-                    setSelectedMonth(null);
-                    setSelectedKelas(kelas);
-                  }}
-                  className="group rounded-2xl border border-gray-200 bg-white p-6 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md"
-                >
-                  <div className="mb-5 flex items-start justify-between">
-                    <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
-                      <School className="h-6 w-6" />
-                    </span>
-                    <ChevronRight className="h-5 w-5 text-gray-400 transition group-hover:translate-x-1 group-hover:text-blue-600" />
-                  </div>
-                  <h2 className="text-lg font-bold text-gray-900">{kelas.nama_kelas}</h2>
-                  <div className="mt-3 flex items-center justify-between text-sm text-gray-500">
-                    <span>{kelas.jenjang}</span>
-                    <span className="flex items-center gap-1.5">
-                      <Users className="h-4 w-4" />
-                      {kelas.kelas_siswa?.length || 0} siswa
-                    </span>
-                  </div>
-                </button>
-              ))}
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {visibleKelasList.length === 0 ? (
+                <div className="rounded-2xl border border-gray-200 bg-white p-10 text-center text-sm text-gray-500 md:col-span-2 lg:col-span-3">
+                  Tidak ada kelas untuk jenjang {selectedJenjang}.
+                </div>
+              ) : visibleKelasList.map((kelas) => {
+                const levelStyle = getClassCardStyle(kelas);
+                const students = kelas.kelas_siswa || [];
+
+                return (
+                  <button
+                    key={kelas.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedMonth(null);
+                      setSelectedKelas(kelas);
+                    }}
+                    className={`group rounded-2xl border border-gray-200 border-t-4 p-5 text-left shadow-sm transition hover:-translate-y-1 hover:shadow-md ${levelStyle.card}`}
+                  >
+                    <div className="mb-3 flex items-start justify-between">
+                      <span className={`flex h-12 w-12 items-center justify-center rounded-xl ${levelStyle.icon}`}>
+                        <School className="h-6 w-6" />
+                      </span>
+                      <ChevronRight className="h-5 w-5 text-gray-400 transition group-hover:translate-x-1 group-hover:text-blue-600" />
+                    </div>
+                    <h2 className="text-lg font-bold text-gray-900">{kelas.nama_kelas}</h2>
+                    <div className="mt-2 flex items-center justify-between gap-2 text-sm text-gray-500">
+                      <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${levelStyle.icon}`}>
+                        {kelas.jenjang}
+                      </span>
+                      <span className="flex shrink-0 items-center gap-1.5">
+                        <Users className="h-4 w-4" />
+                        {students.length} siswa
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           )}
         </>

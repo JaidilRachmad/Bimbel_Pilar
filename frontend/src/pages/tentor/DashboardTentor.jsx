@@ -31,6 +31,8 @@ import {
 } from 'lucide-react'
 import { formatGradeValue, parseGradeInput } from '../../utils/gradeUtils'
 import { groupKelasTentorAssignments, sameMapelName } from '../../utils/tentorMapelUtils'
+import { getClassCardStyle } from '../../utils/classCardStyles'
+import { getMapelColorClass } from '../../utils/mapelColors'
 
 const EMPTY_SESSION = {
   materi: '',
@@ -685,27 +687,40 @@ export default function DashboardTentor() {
           <p className="mx-auto mt-2 max-w-md text-sm text-slate-500">Hubungi admin untuk mendapatkan penugasan kelas.</p>
         </div>
       ) : (
-        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-          {kelasList.map((item) => (
-            <button key={item.kelas_id} type="button" onClick={() => openClass(item)} className="group rounded-3xl border border-slate-200 bg-white p-6 text-left shadow-sm transition hover:-translate-y-1 hover:border-blue-300 hover:shadow-lg focus:outline-none focus:ring-4 focus:ring-blue-100">
-              <div className="flex items-start justify-between">
-                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-700"><School className="h-6 w-6" /></span>
-                <ChevronRight className="h-5 w-5 text-slate-400 transition group-hover:translate-x-1 group-hover:text-blue-700" />
-              </div>
-              <h2 className="mt-5 text-lg font-bold text-slate-900">{item.kelas.nama_kelas}</h2>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {item.mapelTabs.length > 0 ? item.mapelTabs.map((mapel) => (
-                  <span key={mapel.id} className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">{mapel.nama}</span>
-                )) : (
-                  <span className="text-xs text-slate-500">Belum ada mapel ditugaskan</span>
-                )}
-              </div>
-              <div className="mt-4 flex items-center justify-between text-sm">
-                <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">{item.kelas.jenjang || 'Kelas'}</span>
-                <span className="inline-flex items-center gap-1.5 font-medium text-slate-500"><Users className="h-4 w-4" />{item.kelas.kelas_siswa?.length || 0} siswa</span>
-              </div>
-            </button>
-          ))}
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {kelasList.map((item) => {
+            const levelStyle = getClassCardStyle(item.kelas)
+            return (
+              <button
+                key={item.kelas_id}
+                type="button"
+                onClick={() => openClass(item)}
+                className={`group rounded-2xl border border-gray-200 border-t-4 p-5 text-left shadow-sm transition hover:-translate-y-1 hover:shadow-md focus:outline-none focus:ring-4 focus:ring-blue-100 ${levelStyle.card}`}
+              >
+                <div className="mb-3 flex items-start justify-between">
+                  <span className={`flex h-12 w-12 items-center justify-center rounded-xl ${levelStyle.icon}`}>
+                    <School className="h-6 w-6" />
+                  </span>
+                  <ChevronRight className="h-5 w-5 text-gray-400 transition group-hover:translate-x-1 group-hover:text-blue-600" />
+                </div>
+                <h2 className="text-lg font-bold text-gray-900">{item.kelas.nama_kelas}</h2>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {item.mapelTabs.length > 0 ? item.mapelTabs.map((mapel) => (
+                    <span key={mapel.id} className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset ${getMapelColorClass(mapel.nama)}`}>
+                      <span className="font-bold">●</span>
+                      {mapel.nama}
+                    </span>
+                  )) : (
+                    <span className="text-xs text-gray-500">Belum ada mapel ditugaskan</span>
+                  )}
+                </div>
+                <div className="mt-2 flex items-center justify-between gap-2 text-sm">
+                  <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${levelStyle.icon}`}>{item.kelas.jenjang || 'Kelas'}</span>
+                  <span className="inline-flex items-center gap-1.5 font-medium text-gray-500"><Users className="h-4 w-4" />{item.kelas.kelas_siswa?.length || 0} siswa</span>
+                </div>
+              </button>
+            )
+          })}
         </div>
       )}
     </section>
