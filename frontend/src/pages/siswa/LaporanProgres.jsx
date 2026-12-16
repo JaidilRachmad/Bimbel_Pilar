@@ -13,7 +13,14 @@ function getMonthKey(dateValue) {
   if (dateOnly) return `${dateOnly[1]}-${dateOnly[2]}`;
   const date = new Date(dateValue);
   if (Number.isNaN(date.getTime())) return null;
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+  }).formatToParts(date);
+  const year = parts.find((part) => part.type === 'year')?.value;
+  const month = parts.find((part) => part.type === 'month')?.value;
+  return year && month ? `${year}-${month}` : null;
 }
 
 function getReportMonthKey(report) {
@@ -64,7 +71,8 @@ export default function LaporanProgres() {
                 day: 'numeric',
                 month: 'long',
                 year: 'numeric',
-              }).format(new Date(`${sesi.tanggal}T00:00:00`))
+                timeZone: 'Asia/Jakarta',
+              }).format(new Date(`${sesi.tanggal}T00:00:00+07:00`))
               : '—',
             mapel: sesi?.mata_pelajaran || '—',
             materi: sesi?.materi || '—',
@@ -115,10 +123,14 @@ export default function LaporanProgres() {
     return [...months.values()]
       .map((month) => {
         const [year, monthNumber] = month.monthKey.split('-').map(Number);
-        const date = new Date(year, monthNumber - 1, 1);
+        const date = new Date(Date.UTC(year, monthNumber - 1, 1, 12));
         return {
           ...month,
-          label: new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' }).format(date),
+          label: new Intl.DateTimeFormat('id-ID', {
+            month: 'long',
+            year: 'numeric',
+            timeZone: 'Asia/Jakarta',
+          }).format(date),
           sortValue: year * 100 + monthNumber,
         };
       })

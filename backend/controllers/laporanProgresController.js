@@ -175,7 +175,11 @@ const LaporanProgresController = {
             ]);
         }
 
-        const currentPeriod = new Date().toLocaleDateString("id-ID", { month: "long", year: "numeric" });
+        const currentPeriod = new Intl.DateTimeFormat("id-ID", {
+            month: "long",
+            year: "numeric",
+            timeZone: "Asia/Jakarta",
+        }).format(new Date());
         const periode = requestedPeriode || currentPeriod;
 
         const aiResult = await aiReportService.generateStudentProgressReport({

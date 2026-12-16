@@ -90,8 +90,8 @@ router.post("/", TagihanSppController.create);
  *           schema:
  *             type: object
  *             properties:
- *               tanggal_pembayaran: { type: string, format: date, example: "2026-05-05" }
  *               metode_pembayaran: { type: string, example: "Transfer" }
+ *     description: Tanggal pembayaran otomatis dicatat menggunakan waktu server Asia/Jakarta.
  *     responses:
  *       200: { description: Pembayaran berhasil dikonfirmasi }
  */

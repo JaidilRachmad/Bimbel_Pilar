@@ -3,6 +3,7 @@
 const crypto = require("crypto");
 const supabase = require("../config/supabaseClient");
 const AppError = require("../utils/AppError");
+const { getIndonesiaTime } = require("../utils/time");
 
 const USER_PAGE_SIZE = 1000;
 
@@ -138,7 +139,7 @@ class UserModel {
         }
 
         if (effectivePaket === "Tahunan") {
-          const paidAt = new Date().toISOString().split("T")[0];
+          const paidAt = getIndonesiaTime().date;
           const invoices = (insertedBills || []).map((bill, index) => ({
             tagihan_id: bill.id,
             nomor_invoice: `INV/${bill.tahun}/${String(bill.bulan).padStart(2, "0")}/${Date.now()}${index}`,

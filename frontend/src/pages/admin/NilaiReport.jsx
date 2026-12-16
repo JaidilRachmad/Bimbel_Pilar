@@ -6,6 +6,7 @@ import {
 import { getAllKelas } from '../../services/kelasService';
 import { getAllUsers } from '../../services/userService';
 import { getKelasSessions } from '../../services/jadwalMateriService';
+import { getServerTime } from '../../services/systemService';
 import { formatGradeValue } from '../../utils/gradeUtils';
 import { getClassCardStyle } from '../../utils/classCardStyles';
 import {
@@ -14,10 +15,11 @@ import {
 } from 'lucide-react';
 
 const LIMIT_SISWA = 10;
-const currentPeriod = () => new Date().toLocaleDateString('id-ID', {
+const currentPeriod = (serverTime) => new Intl.DateTimeFormat('id-ID', {
   month: 'long',
   year: 'numeric',
-});
+  timeZone: serverTime.timeZone,
+}).format(new Date(serverTime.timestamp));
 
 function getErrorMessage(error, fallback) {
   const response = error.response?.data;
@@ -32,7 +34,12 @@ function formatDate(value) {
   const date = new Date(value);
   return Number.isNaN(date.getTime())
     ? value
-    : date.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+    : date.toLocaleDateString('id-ID', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'Asia/Jakarta',
+    });
 }
 
 function getGradeTimestamp(grade) {
@@ -55,9 +62,10 @@ function getSessionPeriod(value) {
     key: `${match[1]}-${match[2]}`,
     year,
     month,
-    label: new Date(year, month - 1, 1).toLocaleDateString('id-ID', {
+    label: new Date(Date.UTC(year, month - 1, 1, 12)).toLocaleDateString('id-ID', {
       month: 'long',
       year: 'numeric',
+      timeZone: 'Asia/Jakarta',
     }),
   };
 }
@@ -111,7 +119,8 @@ export default function NilaiReport() {
   const [nilaiList, setNilaiList] = useState([]);
   const [catatan, setCatatan] = useState('');
   const [saran, setSaran] = useState('');
-  const [periode, setPeriode] = useState(currentPeriod);
+  const [periode, setPeriode] = useState('');
+  const [serverTime, setServerTime] = useState(null);
   const [loadingKelas, setLoadingKelas] = useState(true);
   const [loadingMonths, setLoadingMonths] = useState(false);
   const [loadingNilai, setLoadingNilai] = useState(false);
@@ -128,6 +137,9 @@ export default function NilaiReport() {
       setLoadingKelas(true);
       setError('');
       try {
+        const serverTime = await getServerTime();
+        setServerTime(serverTime);
+        setPeriode(currentPeriod(serverTime));
         const firstPage = await getAllKelas({ page: 1, limit: 100 });
         if (!Array.isArray(firstPage?.data) || !firstPage.meta) {
           throw new Error('Format data kelas dari server tidak valid.');
@@ -307,7 +319,7 @@ export default function NilaiReport() {
     setNilaiList([]);
     setCatatan('');
     setSaran('');
-    setPeriode(selectedMonth?.label || currentPeriod());
+    setPeriode(selectedMonth?.label || (serverTime ? currentPeriod(serverTime) : ''));
     setLoadingReport(true);
     setError('');
     setStatusMessage({ type: '', text: '' });

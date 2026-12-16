@@ -30,11 +30,10 @@ export default function LoginAdmin() {
   const lockSeconds = Math.max(0, Math.ceil((lockUntil - now) / 1000))
   const locked = lockSeconds > 0
 
-  // Hitung mundur berdasarkan waktu aktual agar tetap akurat setelah tab tidak aktif.
   useEffect(() => {
     if (!lockUntil) return
     const id = window.setInterval(() => {
-      const currentTime = Date.now()
+      const currentTime = performance.now()
       setNow(currentTime)
       if (currentTime >= lockUntil) {
         setLockUntil(0)
@@ -62,7 +61,7 @@ export default function LoginAdmin() {
     } catch (err) {
       const e2 = getErrorInfo(err)
       if (e2.status === 429 && e2.retryAfter) {
-        const currentTime = Date.now()
+        const currentTime = performance.now()
         setNow(currentTime)
         setLockUntil(currentTime + e2.retryAfter * 1000)
       }

@@ -1,20 +1,21 @@
 const supabase = require('../config/supabaseClient');
 const ROLES = require('../utils/roles');
+const { getIndonesiaTime } = require('../utils/time');
 
 const checkSpp = async (req, res, next) => {
   try {
     if (req.user.role !== ROLES.SISWA) return next();
 
     const siswaId = req.user.siswa_id || req.user.id;
-    const today = new Date();
+    const { day, month, year } = getIndonesiaTime();
 
-    if (today.getDate() < 10) return next();
+    if (day < 10) return next();
     const { data: tagihanNunggak, error } = await supabase
       .from('tagihan_spp')
       .select('id')
       .eq('siswa_id', siswaId)
-      .eq('bulan', today.getMonth() + 1)
-      .eq('tahun', today.getFullYear())
+      .eq('bulan', month)
+      .eq('tahun', year)
       .eq('is_blocked', true);
 
     if (error) throw error;

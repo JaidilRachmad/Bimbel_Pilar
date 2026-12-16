@@ -27,7 +27,9 @@ const getUserKelas = (user) =>
   user.kelasList?.length ? user.kelasList : (user.kelas ? [user.kelas] : []);
 
 const formatTanggal = (tanggal) =>
-  tanggal ? new Date(tanggal).toLocaleDateString('id-ID') : '-';
+  tanggal
+    ? new Date(tanggal).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta' })
+    : '-';
 
 const toPenugasan = (row) => {
   const mapel = getAssignmentMapel(row);

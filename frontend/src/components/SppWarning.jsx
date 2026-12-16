@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getMyTagihanSpp } from '../services/tagihanSppService';
+import { getServerTime } from '../services/systemService';
 import { AlertCircle, X } from 'lucide-react'; 
 import { getMonthName } from '../utils/helper';
 
@@ -12,19 +13,17 @@ export default function SppWarning() {
   useEffect(() => {
     const cekTunggakan = async () => {
       try {
-        const fetchedItems = await getMyTagihanSpp();
-        
-        const today = new Date();
-        const tanggalHariIni = today.getDate();
-        const bulanIni = today.getMonth() + 1;
-        const tahunIni = today.getFullYear();
+        const [fetchedItems, serverTime] = await Promise.all([
+          getMyTagihanSpp(),
+          getServerTime(),
+        ]);
         
         // 1. Warning HANYA muncul untuk tanggal 1 sampai 9
-        const isWarningPeriod = tanggalHariIni >= 1 && tanggalHariIni < 10;
+        const isWarningPeriod = serverTime.day >= 1 && serverTime.day < 10;
 
         if (isWarningPeriod) {
           const tagihanBulanIni = fetchedItems.find((spp) =>
-            Number(spp.bulan) === bulanIni && Number(spp.tahun) === tahunIni
+            Number(spp.bulan) === serverTime.month && Number(spp.tahun) === serverTime.year
           );
           const nunggak = tagihanBulanIni &&
             tagihanBulanIni.status !== 'Lunas' &&
