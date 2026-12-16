@@ -91,12 +91,14 @@ class JadwalMateriModel {
 
     static async create(input) {
         await JadwalMateriModel.#assertClassAssignment(input.kelas_id, input.tentor_id);
+        await JadwalMateriModel.#assertNoScheduleConflict(input);
         return JadwalMateriModel.#insert(pickWritable(input));
     }
 
     static async update(id, input, tentorId) {
         await JadwalMateriModel.getByIdForTentor(id, tentorId);
         await JadwalMateriModel.#assertClassAssignment(input.kelas_id, tentorId);
+        await JadwalMateriModel.#assertNoScheduleConflict(input, id);
         const item = await JadwalMateriModel.#updateById(id, pickWritable(input), tentorId);
         if (!item) throw AppError.notFound(NOT_FOUND);
         return item;
@@ -117,6 +119,26 @@ class JadwalMateriModel {
             .maybeSingle();
         if (error) throw error;
         if (!data) throw AppError.forbidden("Kelas ini tidak termasuk kelas yang Anda ampu.");
+    }
+
+    static async #assertNoScheduleConflict({ tentor_id, tanggal, jam_mulai, jam_selesai }, excludedSessionId) {
+        let query = supabase
+            .from(TABLE)
+            .select("id")
+            .eq("tentor_id", tentor_id)
+            .eq("tanggal", tanggal)
+            .lt("jam_mulai", jam_selesai)
+            .gt("jam_selesai", jam_mulai);
+
+        if (excludedSessionId) query = query.neq("id", excludedSessionId);
+
+        const { data, error } = await query.limit(1).maybeSingle();
+        if (error) throw error;
+        if (data) {
+            throw AppError.conflict(
+                "Jadwal bentrok: Anda sudah memiliki sesi lain pada tanggal dan jam tersebut. Ubah tanggal atau jam sebelum menyimpan."
+            );
+        }
     }
 
     static async #selectPage({ offset, limit, kelas_id, tentor_id }) {

@@ -10,7 +10,7 @@ const {
     validatePagination,
 } = require("../utils/pagination");
 const supabase = require("../config/supabaseClient");
-const { pattern } = require("../utils/helper");
+const { pattern, isValidDate } = require("../utils/helper");
 
 const ALLOWED_QUERY_KEYS = Object.freeze(["page", "limit", "kelas_id", "tentor_id"]);
 
@@ -41,8 +41,20 @@ function validateBody(body) {
         errors.push("mata_pelajaran wajib diisi dan harus berupa teks");
     }
 
-    if (body.tanggal && !/^\d{4}-\d{2}-\d{2}$/.test(body.tanggal)) {
-        errors.push("Format tanggal harus YYYY-MM-DD");
+    if (!isValidDate(body.tanggal || "")) {
+        errors.push("Tanggal wajib diisi dengan tanggal valid berformat YYYY-MM-DD");
+    }
+
+    const hasValidStartTime = typeof body.jam_mulai === "string" && pattern.time.test(body.jam_mulai);
+    const hasValidEndTime = typeof body.jam_selesai === "string" && pattern.time.test(body.jam_selesai);
+    if (!hasValidStartTime) {
+        errors.push("Jam mulai wajib diisi dengan waktu valid berformat HH:mm");
+    }
+    if (!hasValidEndTime) {
+        errors.push("Jam selesai wajib diisi dengan waktu valid berformat HH:mm");
+    }
+    if (hasValidStartTime && hasValidEndTime && body.jam_selesai <= body.jam_mulai) {
+        errors.push("Jam selesai harus setelah jam mulai");
     }
 
     AppError.assertValid(errors);
