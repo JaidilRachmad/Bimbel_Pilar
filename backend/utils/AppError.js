@@ -14,6 +14,10 @@ class AppError extends Error {
     return new AppError(message, 400, errors);
   }
 
+  static assertValid(errors, message = "Validasi gagal") {
+    if (errors.length) throw AppError.badRequest(message, errors);
+  }
+
   static unprocessableEntity(message, errors = []) {
     return new AppError(message, 422, errors);
   }

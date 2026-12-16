@@ -1,28 +1,17 @@
 "use strict";
-/**
- * CONTROLLER (MVC) — Penilaian Siswa
- * Tugas: baca request -> validasi format input -> panggil model -> kirim response.
- */
+
 const PenilaianSiswaModel = require("../models/nilaiModel");
 const AppError = require("../utils/AppError");
 const { asyncHandler, sendSuccess } = require("../utils/http");
+const { getGradeValidationErrors } = require("../utils/gradeValidation");
+const { validatePagination, createPaginationMeta } = require("../utils/pagination");
 const supabase = require("../config/supabaseClient");
+const { pattern } = require("../utils/helper");
 
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ALLOWED_QUERY_KEYS = Object.freeze(["page", "limit", "sesi_id", "siswa_id", "periode"]);
 
-function assertValid(errors) {
-    if (errors.length) throw AppError.badRequest("Validasi gagal", errors);
-}
-
-function parsePositiveInt(value, fallback) {
-    if (value === undefined) return fallback;
-    if (typeof value !== "string" || !/^\d+$/.test(value)) return NaN;
-    return Number.parseInt(value, 10);
-}
-
 function validateId(params) {
-    assertValid(UUID_PATTERN.test(params.id || "") ? [] : ["ID penilaian tidak valid"]);
+    AppError.assertValid(pattern.uuid.test(params.id || "") ? [] : ["ID penilaian tidak valid"]);
     return params.id;
 }
 
@@ -33,30 +22,25 @@ function validateBody(body) {
 
     const errors = [];
     if (Object.keys(body).some((key) => !PenilaianSiswaModel.WRITABLE_FIELDS.includes(key))) {
-        errors.push("Terdapat field yang tidak diizinkan"); // Cegah mass assignment
+        errors.push("Terdapat field yang tidak diizinkan"); 
     }
 
-    if (!UUID_PATTERN.test(body.sesi_id || "")) {
+    if (!pattern.uuid.test(body.sesi_id || "")) {
         errors.push("sesi_id wajib diisi dan harus berformat UUID yang valid");
     }
 
-    if (!UUID_PATTERN.test(body.siswa_id || "")) {
+    if (!pattern.uuid.test(body.siswa_id || "")) {
         errors.push("siswa_id wajib diisi dan harus berformat UUID yang valid");
     }
 
-    if (body.nilai === undefined || body.nilai === null) {
-        errors.push("Nilai wajib diisi.");
-    } else if (typeof body.nilai !== "number" || !Number.isFinite(body.nilai)) {
-        errors.push("Nilai harus berupa angka yang valid (contoh: 85, 85.5, 90).");
-    } else if (body.nilai < 0 || body.nilai > 100) {
-        errors.push("Nilai harus berada di antara rentang 0 sampai 100.");
-    }
+    errors.push(...getGradeValidationErrors(body.nilai, body.tipe_nilai));
 
-    assertValid(errors);
+    AppError.assertValid(errors);
     return {
         sesi_id: body.sesi_id,
         siswa_id: body.siswa_id,
         nilai: body.nilai,
+        tipe_nilai: body.tipe_nilai,
         keterangan: body.keterangan ? body.keterangan.trim() : null,
     };
 }
@@ -67,20 +51,18 @@ function validateListQuery(query) {
         errors.push("Terdapat parameter query yang tidak diizinkan");
     }
 
-    const page = parsePositiveInt(query.page, 1);
-    const limit = parsePositiveInt(query.limit, 10);
-    if (!Number.isInteger(page) || page < 1) errors.push("page harus bilangan bulat >= 1");
-    if (!Number.isInteger(limit) || limit < 1 || limit > 100) errors.push("limit harus 1 sampai 100");
+    const pagination = validatePagination(query);
+    errors.push(...pagination.errors);
 
     let sesi_id;
     if (query.sesi_id !== undefined) {
-        if (!UUID_PATTERN.test(query.sesi_id)) errors.push("Filter sesi_id tidak valid");
+        if (!pattern.uuid.test(query.sesi_id)) errors.push("Filter sesi_id tidak valid");
         sesi_id = query.sesi_id;
     }
 
     let siswa_id;
     if (query.siswa_id !== undefined) {
-        if (!UUID_PATTERN.test(query.siswa_id)) errors.push("Filter siswa_id tidak valid");
+        if (!pattern.uuid.test(query.siswa_id)) errors.push("Filter siswa_id tidak valid");
         siswa_id = query.siswa_id;
     }
 
@@ -88,9 +70,9 @@ function validateListQuery(query) {
         errors.push("Filter periode harus berformat YYYY-MM");
     }
 
-    assertValid(errors);
+    AppError.assertValid(errors);
     const periode = query.periode;
-    return { page, limit, sesi_id, siswa_id, periode };
+    return { page: pagination.page, limit: pagination.limit, sesi_id, siswa_id, periode };
 }
 
 async function assertGradeBelongsToTentor(sesiId, tentorId) {
@@ -149,7 +131,7 @@ const PenilaianSiswaController = {
         const siswaId = validateId({ id: req.params.siswaId });
         const { periode } = validateListQuery(req.query);
         const data = await PenilaianSiswaModel.getBySiswaId(siswaId, periode);
-        return sendSuccess(res, 200, { data, meta: { page: 1, limit: data.length, total: data.length, total_pages: data.length ? 1 : 0 } });
+        return sendSuccess(res, 200, { data, meta: createPaginationMeta(1, data.length, data.length) });
     }),
 
     create: asyncHandler(async (req, res) => {

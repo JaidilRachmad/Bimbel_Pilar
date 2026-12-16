@@ -132,7 +132,7 @@ export default function LandingPage() {
             Platform Bimbingan Belajar Terintegrasi
           </span>
 
-          <h1 className="text-4xl md:text-6xl font-extrabold leading-tight tracking-tight">
+          <h1 className="text-3xl sm:text-4xl md:text-6xl font-extrabold leading-tight tracking-tight">
             Belajar Lebih Terarah,
             <br />
             <span className="bg-gradient-to-r from-[#2C5FA8] to-[#4DB8F0] bg-clip-text text-transparent">
@@ -140,7 +140,7 @@ export default function LandingPage() {
             </span>
           </h1>
 
-          <p className="mt-6 text-lg text-slate-600 max-w-2xl mx-auto">
+          <p className="mt-6 text-base sm:text-lg text-slate-600 max-w-2xl mx-auto">
             Kelola jadwal, materi, penilaian, raport, dan pembayaran SPP
             dalam satu platform. Untuk siswa, tentor, dan admin.
           </p>

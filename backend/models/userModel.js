@@ -51,6 +51,7 @@ function createMonthlyBills(siswaId, { harga, periode_mulai, periode_selesai, ta
       siswa_id: siswaId,
       nominal,
       status: effectivePaket === "Tahunan" ? "Lunas" : "Belum Bayar",
+      is_blocked: effectivePaket !== "Tahunan",
       tanggal_jatuh_tempo: dueDate,
       bulan: monthIndex + 1,
       tahun: year,

@@ -1,6 +1,7 @@
 "use strict";
 
 require("dotenv").config();
+const path = require("path"); 
 const swaggerUi = require('swagger-ui-express');
 const swaggerDocs = require('swagger-jsdoc');
 const express = require("express");
@@ -10,11 +11,10 @@ const authRoutes = require("./routes/authRoutes");
 const userRoutes = require("./routes/userRoutes");
 const kelasRoutes = require("./routes/kelasRoutes");
 const kelasTentorRoutes = require("./routes/kelasTentorRoutes");
-const sppRoutes = require("./routes/sppRoutes");
+const tagihanSpp = require("./routes/sppRoutes");
 const nilaiRoutes = require("./routes/nilaiRoutes");
 const laporanProgresRoutes = require("./routes/laporanProgresRoutes");
 const jadwalMateriRoutes = require("./routes/jadwalMateriRoutes");
-const tagihanSppRoutes = require("./routes/sppRoutes");
 
 const app = express();
 const PORT = process.env.PORT;
@@ -22,12 +22,20 @@ if (!PORT) {
   throw new Error("PORT belum dikonfigurasi di file .env.");
 }
 
-// Middleware
-app.use(cors());
+const allowedOrigins = (process.env.FRONTEND_URL || '')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+app.use(cors({
+  origin: (origin, callback) => {
+    callback(null, !origin || allowedOrigins.includes(origin));
+  },
+}));
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// swagger
 const swaggerOptions = {
   definition: {
     openapi: "3.0.0",
@@ -38,7 +46,7 @@ const swaggerOptions = {
     },
     servers: [
       {
-        url: process.env.API_BASE_URL || "http://localhost:3001/api",
+        url: process.env.API_BASE_URL || "/api",
         description: "Server API (Development / Production)",
       },
     ],
@@ -52,7 +60,10 @@ const swaggerOptions = {
       },
     },
   },
-  apis: ["./routes/*.js", "./controllers/*.js"],
+  apis: [
+    path.join(__dirname, "routes", "*.js").split(path.sep).join("/"),
+    path.join(__dirname, "controllers", "*.js").split(path.sep).join("/"),
+  ],
 };
 
 const swaggerSpecs = swaggerDocs(swaggerOptions);
@@ -61,7 +72,6 @@ const swaggerUiOptions = {
 };
 app.use("/docs", swaggerUi.serve, swaggerUi.setup(swaggerSpecs, swaggerUiOptions));
 
-// Root endpoint
 app.get("/", (req, res) => {
   res.status(200).json({
     success: true,
@@ -69,18 +79,15 @@ app.get("/", (req, res) => {
   });
 });
 
-// Routes
 app.use("/api/auth", authRoutes);
 app.use("/api/user", userRoutes);
 app.use("/api/kelas", kelasRoutes);
 app.use("/api/kelas-tentor", kelasTentorRoutes);
-app.use("/api/spp", sppRoutes);
 app.use("/api/nilai", nilaiRoutes);
 app.use("/api/laporan", laporanProgresRoutes);
 app.use("/api/jadwal-materi", jadwalMateriRoutes);
-app.use('/api/tagihan-spp', require('./routes/sppRoutes'));
+app.use('/api/tagihan-spp', tagihanSpp);
 
-// Handling 404
 app.use((req, res) => {
   res.status(404).json({
     success: false,
@@ -88,7 +95,6 @@ app.use((req, res) => {
   });
 });
 
-// Global Error Handler Middleware
 app.use((err, req, res, next) => {
   const statusCode = err.statusCode || 500;
   const message = err.message || "Internal Server Error";

@@ -2,40 +2,24 @@
 const KelasModel = require("../models/kelasModel");
 const AppError = require("../utils/AppError");
 const { asyncHandler, sendSuccess } = require("../utils/http");
+const { validatePagination } = require("../utils/pagination");
+const {
+    pattern,
+    NAMA_KELAS_MAX,
+    isValidDate,
+} = require("../utils/helper");
 
 // ======================= KONSTANTA LOKAL (Pengganti Config) =======================
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const NAMA_KELAS_PATTERN = /^[A-Za-z0-9 .()-]+$/; 
-const NAMA_KELAS_MAX = 50;
 const JENJANG_LIST = Object.freeze(["SD", "SMP"]);
 const ALLOWED_QUERY_KEYS = Object.freeze(["page", "limit", "jenjang", "sort"]);
-const PAGINATION = Object.freeze({
-    defaultLimit: 10,
-    maxLimit: 100
-});
 const HARGA_MIN = 1000;
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-
-function isValidDate(value) {
-    if (!DATE_PATTERN.test(value)) return false;
-    const date = new Date(`${value}T00:00:00Z`);
-    return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
-}
 
 // ======================= VALIDASI INPUT =======================
-function assertValid(errors) {
-    if (errors.length) throw AppError.badRequest("Validasi gagal", errors);
-}
 function normalizeJenjang(value) {
     return typeof value === "string" ? value.trim().toUpperCase() : "";
 }
-function parsePositiveInt(value, fallback) {
-    if (value === undefined) return fallback;
-    if (typeof value !== "string" || !/^\d+$/.test(value)) return NaN;
-    return Number.parseInt(value, 10);
-}
 function validateId(params) {
-    assertValid(UUID_PATTERN.test(params.id || "") ? [] : ["ID kelas tidak valid"]);
+    AppError.assertValid(pattern.uuid.test(params.id || "") ? [] : ["ID kelas tidak valid"]);
     return params.id;
 }
 function validateBody(body) {
@@ -45,10 +29,9 @@ function validateBody(body) {
 
     const errors = [];
     if (Object.keys(body).some((key) => !KelasModel.WRITABLE_FIELDS.includes(key))) {
-        errors.push("Terdapat field yang tidak diizinkan"); // cegah mass assignment
+        errors.push("Terdapat field yang tidak diizinkan"); 
     }
 
-    // --- harga ---
     let harga;
     if (body.harga === undefined || body.harga === null || body.harga === "") {
         errors.push("harga wajib diisi");
@@ -69,7 +52,7 @@ function validateBody(body) {
     } else {
         nama = body.nama_kelas.trim().replace(/\s+/g, " ");
         if (nama.length > NAMA_KELAS_MAX) errors.push(`nama_kelas maksimal ${NAMA_KELAS_MAX} karakter`);
-        if (!NAMA_KELAS_PATTERN.test(nama)) {
+        if (!pattern.namaKelas.test(nama)) {
             errors.push("nama_kelas hanya boleh berisi huruf, angka, spasi, titik, tanda hubung, dan kurung");
         }
     }
@@ -87,7 +70,7 @@ function validateBody(body) {
         errors.push("periode_selesai tidak boleh sebelum periode_mulai.");
     }
 
-    assertValid(errors);
+    AppError.assertValid(errors);
     return {
         nama_kelas: nama,
         jenjang,
@@ -98,16 +81,13 @@ function validateBody(body) {
 }
 function validateListQuery(query) {
     const errors = [];
-    const { defaultLimit, maxLimit } = PAGINATION;
 
     if (Object.keys(query).some((key) => !ALLOWED_QUERY_KEYS.includes(key))) {
         errors.push("Terdapat parameter query yang tidak diizinkan");
     }
 
-    const page = parsePositiveInt(query.page, 1);
-    const limit = parsePositiveInt(query.limit, defaultLimit);
-    if (!Number.isInteger(page) || page < 1) errors.push("page harus bilangan bulat >= 1");
-    if (!Number.isInteger(limit) || limit < 1 || limit > maxLimit) errors.push(`limit harus 1 sampai ${maxLimit}`);
+    const pagination = validatePagination(query);
+    errors.push(...pagination.errors);
 
     let jenjang;
     if (query.jenjang !== undefined) {
@@ -118,8 +98,8 @@ function validateListQuery(query) {
     const sort = query.sort === undefined ? "asc" : String(query.sort).toLowerCase();
     if (!["asc", "desc"].includes(sort)) errors.push("sort harus asc atau desc");
 
-    assertValid(errors);
-    return { page, limit, jenjang, sort };
+    AppError.assertValid(errors);
+    return { page: pagination.page, limit: pagination.limit, jenjang, sort };
 }
 // ======================= HANDLER =======================
 const KelasController = {

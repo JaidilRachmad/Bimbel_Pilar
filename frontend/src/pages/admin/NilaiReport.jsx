@@ -6,13 +6,14 @@ import {
 import { getAllKelas } from '../../services/kelasService';
 import { getAllUsers } from '../../services/userService';
 import { getKelasSessions } from '../../services/jadwalMateriService';
+import { formatGradeValue } from '../../utils/gradeUtils';
+import { getClassCardStyle } from '../../utils/classCardStyles';
 import {
   ArrowLeft, Check, CheckCircle2, ChevronRight,
-  AlertCircle, CalendarDays, ClipboardCheck, Edit3, Filter, LoaderCircle, Save, School, Search, Sparkles, User, Users
+  AlertCircle, CalendarDays, ClipboardCheck, Edit3, LoaderCircle, Save, School, Search, Sparkles, User, Users
 } from 'lucide-react';
 
 const LIMIT_SISWA = 10;
-
 const currentPeriod = () => new Date().toLocaleDateString('id-ID', {
   month: 'long',
   year: 'numeric',
@@ -32,6 +33,14 @@ function formatDate(value) {
   return Number.isNaN(date.getTime())
     ? value
     : date.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+function getGradeTimestamp(grade) {
+  const sesi = Array.isArray(grade.sesi_pembelajaran)
+    ? grade.sesi_pembelajaran[0]
+    : grade.sesi_pembelajaran;
+  const timestamp = Date.parse(sesi?.tanggal || grade.created_at || '');
+  return Number.isNaN(timestamp) ? Number.MAX_SAFE_INTEGER : timestamp;
 }
 
 function getSessionPeriod(value) {
@@ -91,6 +100,7 @@ export default function NilaiReport() {
   const [kelasList, setKelasList] = useState([]);
   const [studentReportIds, setStudentReportIds] = useState(new Set());
   const [periodReportIds, setPeriodReportIds] = useState(new Map());
+  const [selectedJenjang, setSelectedJenjang] = useState('Semua Kelas');
   const [selectedKelas, setSelectedKelas] = useState(null);
   const [selectedMonth, setSelectedMonth] = useState(null);
   const [monthList, setMonthList] = useState([]);
@@ -244,7 +254,9 @@ export default function NilaiReport() {
       setError('');
       try {
         const grades = await getStudentGrades(selectedSiswa.id, selectedMonth?.key);
-        if (active) setNilaiList(grades);
+        if (active) {
+          setNilaiList([...grades].sort((a, b) => getGradeTimestamp(a) - getGradeTimestamp(b)));
+        }
       } catch (requestError) {
         if (active) {
           setNilaiList([]);
@@ -379,6 +391,14 @@ export default function NilaiReport() {
     }
   };
 
+  const jenjangFilters = [
+    { label: 'Semua Kelas', count: kelasList.length },
+    { label: 'SD', count: kelasList.filter((kelas) => kelas.jenjang === 'SD').length },
+    { label: 'SMP', count: kelasList.filter((kelas) => kelas.jenjang === 'SMP').length },
+  ];
+  const visibleKelasList = kelasList.filter((kelas) => (
+    selectedJenjang === 'Semua Kelas' || kelas.jenjang === selectedJenjang
+  ));
   const siswaKelas = selectedKelas?.kelas_siswa || [];
   const filteredSiswa = siswaKelas.filter((membership) => (
     (membership.siswa_profile?.nama || '').toLowerCase().includes(searchSiswa.trim().toLowerCase())
@@ -416,6 +436,31 @@ export default function NilaiReport() {
           <div className="mb-6">
             <h1 className="text-2xl font-bold text-gray-900">Nilai &amp; Report</h1>
             <p className="mt-1 text-gray-500">Pilih kelas untuk melihat daftar siswa dan laporan belajarnya.</p>
+            <div className="mt-4 flex flex-wrap items-center gap-2" aria-label="Filter jenjang kelas">
+              {jenjangFilters.map(({ label, count }) => {
+                const isSelected = selectedJenjang === label;
+                return (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={() => setSelectedJenjang(label)}
+                    aria-pressed={isSelected}
+                    className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition ${
+                      isSelected
+                        ? 'border-blue-600 bg-blue-600 text-white shadow-sm'
+                        : 'border-gray-200 bg-white text-gray-600 hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700'
+                    }`}
+                  >
+                    {label}
+                    <span className={`rounded-full px-2 py-0.5 text-xs ${
+                      isSelected ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-500'
+                    }`}>
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {error && (
@@ -433,33 +478,44 @@ export default function NilaiReport() {
               Belum ada data kelas.
             </div>
           ) : (
-            <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-              {kelasList.map((kelas) => (
-                <button
-                  key={kelas.id}
-                  type="button"
-                  onClick={() => {
-                    setSelectedMonth(null);
-                    setSelectedKelas(kelas);
-                  }}
-                  className="group rounded-2xl border border-gray-200 bg-white p-6 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md"
-                >
-                  <div className="mb-5 flex items-start justify-between">
-                    <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
-                      <School className="h-6 w-6" />
-                    </span>
-                    <ChevronRight className="h-5 w-5 text-gray-400 transition group-hover:translate-x-1 group-hover:text-blue-600" />
-                  </div>
-                  <h2 className="text-lg font-bold text-gray-900">{kelas.nama_kelas}</h2>
-                  <div className="mt-3 flex items-center justify-between text-sm text-gray-500">
-                    <span>{kelas.jenjang}</span>
-                    <span className="flex items-center gap-1.5">
-                      <Users className="h-4 w-4" />
-                      {kelas.kelas_siswa?.length || 0} siswa
-                    </span>
-                  </div>
-                </button>
-              ))}
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {visibleKelasList.length === 0 ? (
+                <div className="rounded-2xl border border-gray-200 bg-white p-10 text-center text-sm text-gray-500 md:col-span-2 lg:col-span-3">
+                  Tidak ada kelas untuk jenjang {selectedJenjang}.
+                </div>
+              ) : visibleKelasList.map((kelas) => {
+                const levelStyle = getClassCardStyle(kelas);
+                const students = kelas.kelas_siswa || [];
+
+                return (
+                  <button
+                    key={kelas.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedMonth(null);
+                      setSelectedKelas(kelas);
+                    }}
+                    className={`group rounded-2xl border border-gray-200 border-t-4 p-5 text-left shadow-sm transition hover:-translate-y-1 hover:shadow-md ${levelStyle.card}`}
+                  >
+                    <div className="mb-3 flex items-start justify-between">
+                      <span className={`flex h-12 w-12 items-center justify-center rounded-xl ${levelStyle.icon}`}>
+                        <School className="h-6 w-6" />
+                      </span>
+                      <ChevronRight className="h-5 w-5 text-gray-400 transition group-hover:translate-x-1 group-hover:text-blue-600" />
+                    </div>
+                    <h2 className="text-lg font-bold text-gray-900">{kelas.nama_kelas}</h2>
+                    <div className="mt-2 flex items-center justify-between gap-2 text-sm text-gray-500">
+                      <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${levelStyle.icon}`}>
+                        {kelas.jenjang}
+                      </span>
+                      <span className="flex shrink-0 items-center gap-1.5">
+                        <Users className="h-4 w-4" />
+                        {students.length} siswa
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           )}
         </>
@@ -714,23 +770,10 @@ export default function NilaiReport() {
                     <CheckCircle2 className="h-4 w-4 text-green-500" /> {selectedKelas.nama_kelas}
                   </span>
                   <span aria-hidden="true">•</span>
-                  <label className="flex items-center gap-1.5">
+                  <span className="flex items-center gap-1.5">
                     Periode
-                    <input
-                      value={periode}
-                      onChange={(event) => {
-                                const nextPeriode = event.target.value;
-                                setLoadingReport(Boolean(nextPeriode.trim()));
-                                if (!nextPeriode.trim()) {
-                                  setCatatan('');
-                                  setSaran('');
-                                }
-                                setPeriode(nextPeriode);
-                              }}
-                      aria-label="Periode laporan"
-                      className="w-32 rounded-md border border-gray-200 px-2 py-1 text-xs text-gray-700 outline-none focus:ring-2 focus:ring-blue-500"
-                    />
-                  </label>
+                    <span className="font-medium text-gray-700">{periode || '-'}</span>
+                  </span>
                 </div>
               </div>
             </div>
@@ -756,28 +799,25 @@ export default function NilaiReport() {
               <table className="w-full border-collapse text-left">
                 <thead>
                   <tr className="bg-gray-50 text-xs uppercase tracking-wider text-gray-500">
+                    <th className="border-b border-gray-200 p-4 text-center font-semibold">Pertemuan Ke -</th>
                     <th className="border-b border-gray-200 p-4 font-semibold">Tanggal</th>
                     <th className="border-b border-gray-200 p-4 font-semibold">Sesi / Materi</th>
                     <th className="border-b border-gray-200 p-4 text-center font-semibold">Nilai</th>
-                    <th className="border-b border-gray-200 p-4 text-center font-semibold">Rata-rata Kelas</th>
-                    <th className="border-b border-gray-200 p-4 text-center font-semibold">Nilai Tertinggi</th>
                     <th className="border-b border-gray-200 p-4 font-semibold">Keterangan Tentor</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-200">
                   {loadingNilai ? (
-                    <tr><td colSpan="6" className="p-8 text-center text-sm text-gray-500">Memuat nilai siswa...</td></tr>
+                    <tr><td colSpan="5" className="p-8 text-center text-sm text-gray-500">Memuat nilai siswa...</td></tr>
                   ) : nilaiList.length === 0 ? (
-                    <tr><td colSpan="6" className="p-8 text-center text-sm text-gray-500">Belum ada nilai tersimpan untuk siswa ini.</td></tr>
-                  ) : nilaiList.map((item) => {
+                    <tr><td colSpan="5" className="p-8 text-center text-sm text-gray-500">Belum ada nilai tersimpan untuk siswa ini.</td></tr>
+                  ) : nilaiList.map((item, index) => {
                     const sesi = Array.isArray(item.sesi_pembelajaran)
                       ? item.sesi_pembelajaran[0]
                       : item.sesi_pembelajaran;
-                    const nilaiTertinggiNama = Array.isArray(item.nilai_tertinggi_nama)
-                      ? item.nilai_tertinggi_nama
-                      : [];
                     return (
                       <tr key={item.id} className="transition hover:bg-gray-50">
+                        <td className="p-4 text-center text-sm font-medium text-gray-600">{index + 1}</td>
                         <td className="whitespace-nowrap p-4 text-sm text-gray-600">{formatDate(sesi?.tanggal || item.created_at)}</td>
                         <td className="p-4">
                           <p className="text-sm font-bold text-gray-800">{sesi?.mata_pelajaran || '-'}</p>
@@ -788,22 +828,7 @@ export default function NilaiReport() {
                             Number(item.nilai) >= 80
                               ? 'bg-green-100 text-green-700'
                               : 'bg-blue-100 text-blue-700'
-                          }`}>{item.nilai}</span>
-                        </td>
-                        <td className="p-4 text-center text-sm font-medium text-gray-600">
-                          {item.rata_rata_kelas ?? '-'}
-                        </td>
-                        <td className="p-4 text-center">
-                          <div className="inline-flex flex-col items-center gap-1">
-                            <span className="inline-block rounded-lg bg-orange-100 px-3 py-1 text-sm font-bold text-orange-700">
-                              {item.nilai_tertinggi ?? '-'}
-                            </span>
-                            {nilaiTertinggiNama.length > 0 && (
-                              <span className="text-[10px] font-medium text-orange-700">
-                                {nilaiTertinggiNama.join(', ')}
-                              </span>
-                            )}
-                          </div>
+                          }`}>{formatGradeValue(item)}</span>
                         </td>
                         <td className="max-w-xs p-4 text-sm italic text-gray-600">"{item.keterangan || '-'}"</td>
                       </tr>

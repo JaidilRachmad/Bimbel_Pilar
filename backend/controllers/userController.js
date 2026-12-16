@@ -4,21 +4,10 @@ const userModel = require("../models/userModel");
 const tokenService = require("../models/tokenService");
 const AppError = require("../utils/AppError");
 const { asyncHandler, sendSuccess } = require("../utils/http");
+const { pattern, isValidDate } = require("../utils/helper");
 
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const PAKET_LIST = Object.freeze(["Bulanan", "Tahunan"]);
 const METODE_LIST = Object.freeze(["Transfer", "Cash"]);
-
-function isValidDate(value) {
-  if (!DATE_PATTERN.test(value)) return false;
-  const date = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
-}
-
-function assertValid(errors) {
-  if (errors.length) throw AppError.badRequest("Validasi gagal", errors);
-}
 
 const createAccount = asyncHandler(async (req, res) => {
   const {
@@ -40,7 +29,7 @@ const createAccount = asyncHandler(async (req, res) => {
     throw AppError.badRequest("Role harus berupa 'siswa' atau 'tentor'");
   }
 
-  if (role === "siswa" && !UUID_PATTERN.test(kelasId || "")) {
+  if (role === "siswa" && !pattern.uuid.test(kelasId || "")) {
     throw AppError.badRequest("kelasId wajib diisi dengan ID kelas yang valid untuk siswa.");
   }
 
@@ -64,7 +53,7 @@ const createAccount = asyncHandler(async (req, res) => {
       errors.push(`metodePembayaran wajib salah satu dari: ${METODE_LIST.join(", ")} untuk paket Tahunan.`);
     }
 
-    assertValid(errors);
+    AppError.assertValid(errors);
     tagihanSpp = { tanggalMulaiBelajar, paket, metodePembayaran };
   }
 

@@ -12,7 +12,6 @@ export function ProtectedRoute({ roles }) {
   return <Outlet />
 }
 
-// Halaman login: kalau sudah login, langsung ke dashboard sesuai role
 export function GuestRoute() {
   const { user, loading } = useAuth()
   if (loading) return <div className="screen-center">Memuat…</div>

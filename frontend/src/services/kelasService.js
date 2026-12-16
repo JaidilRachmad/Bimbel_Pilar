@@ -8,6 +8,28 @@ export async function getAllKelas({ page = 1, limit = 10, jenjang, sort = 'asc' 
   return data.data // { data: kelas[], meta }
 }
 
+export async function getKelasOptions() {
+  const kelasList = []
+  let page = 1
+
+  while (true) {
+    const result = await getAllKelas({ page, limit: 100 })
+    if (!Array.isArray(result?.data) || !result.meta) {
+      throw new Error('Format data kelas dari server tidak valid.')
+    }
+    kelasList.push(...result.data)
+    if (page >= result.meta.total_pages) break
+    page += 1
+  }
+
+  return kelasList
+}
+
+export async function getMapelOptions() {
+  const { data } = await api.get('/kelas-tentor/mapel-options')
+  return data.data.data
+}
+
 export async function getKelasById(id) {
   const { data } = await api.get(`/kelas/${id}`)
   return data.data.data

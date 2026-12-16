@@ -15,8 +15,6 @@ class TokenService {
   }
 
   generateRandomToken(length = 3) {
-    // 3 bytes dalam format hex akan menghasilkan 6 karakter (misal: "a1b2c3")
-    // Lalu kita ubah menjadi huruf kapital semua (.toUpperCase())
     return crypto.randomBytes(length).toString("hex").toUpperCase();
   }
 

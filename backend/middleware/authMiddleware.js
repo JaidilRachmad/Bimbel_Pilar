@@ -47,7 +47,6 @@ async function authenticateToken(req, res, next) {
       });
     }
 
-    // Ambil role terkini dari database, bukan hanya dari JWT.
     const profile = await authModel.findProfileById(
       decoded.sub
     );

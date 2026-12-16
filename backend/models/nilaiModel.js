@@ -1,17 +1,15 @@
 "use strict";
-/**
- * MODEL (MVC) — Penilaian Siswa
- * Tugas: Berinteraksi dengan database Supabase, aturan bisnis, dan query data.
- */
+
 const supabase = require("../config/supabaseClient");
 const AppError = require("../utils/AppError");
+const { createPaginationMeta } = require("../utils/pagination");
 
 const TABLE = "penilaian_siswa";
-const COLUMNS = "id, sesi_id, siswa_id, nilai, keterangan, created_at";
-const COLUMNS_WITH_SESSION = `${COLUMNS}, sesi_pembelajaran:sesi_id (mata_pelajaran, materi, tanggal, jam_mulai, jam_selesai)`;
+const COLUMNS = "id, sesi_id, siswa_id, nilai, tipe_nilai, keterangan, created_at";
+const COLUMNS_WITH_SESSION = `${COLUMNS}, sesi_pembelajaran:sesi_id (kelas_id, mata_pelajaran, materi, tanggal, jam_mulai, jam_selesai, kelas:kelas_id (nama_kelas, jenjang))`;
 const NOT_FOUND = "Data penilaian siswa tidak ditemukan";
 
-const WRITABLE_FIELDS = Object.freeze(["sesi_id", "siswa_id", "nilai", "keterangan"]);
+const WRITABLE_FIELDS = Object.freeze(["sesi_id", "siswa_id", "nilai", "tipe_nilai", "keterangan"]);
 
 function pickWritable(input = {}) {
     const out = {};
@@ -39,10 +37,10 @@ class PenilaianSiswaModel {
             if (sessionError) throw sessionError;
             const sessionIds = (sessions || []).map(({ id }) => id);
             if (sesi_id && !sessionIds.includes(sesi_id)) {
-                return { items: [], meta: { page, limit, total: 0, total_pages: 0 } };
+                return { items: [], meta: createPaginationMeta(page, limit, 0) };
             }
             if (sessionIds.length === 0) {
-                return { items: [], meta: { page, limit, total: 0, total_pages: 0 } };
+                return { items: [], meta: createPaginationMeta(page, limit, 0) };
             }
             query = query.in("sesi_id", sesi_id ? [sesi_id] : sessionIds);
         }
@@ -54,7 +52,7 @@ class PenilaianSiswaModel {
         if (error) throw error;
         return {
             items: data,
-            meta: { page, limit, total: count ?? 0, total_pages: Math.ceil((count ?? 0) / limit) },
+            meta: createPaginationMeta(page, limit, count),
         };
     }
 
@@ -76,67 +74,7 @@ class PenilaianSiswaModel {
         const filteredData = periode
             ? (data || []).filter((grade) => String(grade.sesi_pembelajaran?.tanggal || "").startsWith(`${periode}-`))
             : data || [];
-        const sessionIds = [...new Set(filteredData.map((grade) => grade.sesi_id))];
-        if (sessionIds.length === 0) return filteredData;
-
-        const { data: sessionGrades, error: sessionGradesError } = await supabase
-            .from(TABLE)
-            .select("sesi_id, siswa_id, nilai")
-            .in("sesi_id", sessionIds);
-
-        if (sessionGradesError) throw sessionGradesError;
-
-        const studentIds = [...new Set((sessionGrades || []).map((grade) => grade.siswa_id).filter(Boolean))];
-        const studentNames = new Map();
-
-        if (studentIds.length > 0) {
-            const { data: profiles, error: profilesError } = await supabase
-                .from("siswa_profile")
-                .select("id, nama")
-                .in("id", studentIds);
-
-            if (profilesError) throw profilesError;
-            (profiles || []).forEach((profile) => {
-                studentNames.set(profile.id, profile.nama || "Siswa");
-            });
-        }
-
-        const statsBySession = new Map();
-        for (const grade of sessionGrades || []) {
-            const score = Number(grade.nilai);
-            if (!Number.isFinite(score)) continue;
-
-            const stats = statsBySession.get(grade.sesi_id) || {
-                total: 0,
-                count: 0,
-                highest: -Infinity,
-                topStudentNames: new Map(),
-            };
-            stats.total += score;
-            stats.count += 1;
-
-            const studentName = studentNames.get(grade.siswa_id) || "Siswa";
-            if (score > stats.highest) {
-                stats.highest = score;
-                stats.topStudentNames = new Map([[grade.siswa_id, studentName]]);
-            } else if (score === stats.highest) {
-                stats.topStudentNames.set(grade.siswa_id, studentName);
-            }
-
-            statsBySession.set(grade.sesi_id, stats);
-        }
-
-        return filteredData.map((grade) => {
-            const stats = statsBySession.get(grade.sesi_id);
-            return {
-                ...grade,
-                rata_rata_kelas: stats?.count
-                    ? Math.round((stats.total / stats.count) * 100) / 100
-                    : null,
-                nilai_tertinggi: stats?.count ? stats.highest : null,
-                nilai_tertinggi_nama: stats?.count ? [...stats.topStudentNames.values()].sort() : [],
-            };
-        });
+        return filteredData;
     }
 
     static async create(input) {

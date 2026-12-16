@@ -1,18 +1,21 @@
-// Import client Supabase yang sudah dikonfigurasi oleh teman Anda
 const supabase = require('../config/supabaseClient');
+const ROLES = require('../utils/roles');
 
 const checkSpp = async (req, res, next) => {
   try {
+    if (req.user.role !== ROLES.SISWA) return next();
+
     const siswaId = req.user.siswa_id || req.user.id;
-    const today = new Date().toISOString().split('T')[0];
-    
-    // Cek apakah ada tagihan 'Belum Bayar' yang sudah melewati tanggal_jatuh_tempo
+    const today = new Date();
+
+    if (today.getDate() < 10) return next();
     const { data: tagihanNunggak, error } = await supabase
       .from('tagihan_spp')
       .select('id')
       .eq('siswa_id', siswaId)
-      .eq('status', 'Belum Bayar')
-      .lte('tanggal_jatuh_tempo', today);
+      .eq('bulan', today.getMonth() + 1)
+      .eq('tahun', today.getFullYear())
+      .eq('is_blocked', true);
 
     if (error) throw error;
 

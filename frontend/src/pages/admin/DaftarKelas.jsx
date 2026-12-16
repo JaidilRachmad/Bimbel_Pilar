@@ -1,21 +1,32 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import DashboardLayout from '../../layouts/DashboardLayout';
-import { adminKelasStats } from '../../data/dummy';
 import { createKelas, deleteKelas, getAllKelas, updateKelas } from '../../services/kelasService';
 import AddKelasCard from '../../components/admin/AddKelasCard';
+import { getMapelColorClass, MAPEL_ORDER } from '../../utils/mapelColors';
 import { 
   Plus, Users, School, BookOpen, AlertTriangle,
   Filter, FileUp, FileDown, Edit, Trash2, Info, LoaderCircle
 } from 'lucide-react';
 
-const KAPASITAS_KELAS = 15;
+const KAPASITAS_KELAS = 16;
 const LIMIT_KELAS = 10;
+const NO_MAPEL = '__no_mapel__';
 
-function getWaliKelas(kelas) {
-  return (kelas.kelas_tentor ?? [])
-    .map(({ tentor_profile }) => tentor_profile?.nama)
-    .filter(Boolean)
-    .join(', ') || '-';
+function getAssignmentMapel(assignment) {
+  const mapel = Array.isArray(assignment.mapel) ? assignment.mapel[0] : assignment.mapel;
+  const id = mapel?.id ?? assignment.mapel_id ?? NO_MAPEL;
+  return {
+    id,
+    nama: mapel?.nama ?? 'Mapel belum diatur',
+  };
+}
+
+function compareMapel(a, b) {
+  const indexA = MAPEL_ORDER.indexOf(a.nama.trim().toLocaleLowerCase('id-ID'));
+  const indexB = MAPEL_ORDER.indexOf(b.nama.trim().toLocaleLowerCase('id-ID'));
+  const orderA = indexA < 0 ? MAPEL_ORDER.length : indexA;
+  const orderB = indexB < 0 ? MAPEL_ORDER.length : indexB;
+  return orderA - orderB || a.nama.localeCompare(b.nama, 'id');
 }
 
 export default function DaftarKelas() {
@@ -33,6 +44,25 @@ export default function DaftarKelas() {
   const [deleteError, setDeleteError] = useState('');
   const [refreshVersion, setRefreshVersion] = useState(0);
   const [sortOrder, setSortOrder] = useState('asc');
+
+  const mapelLegend = useMemo(() => {
+    const mapelById = new Map();
+    kelasList.forEach((kelas) => {
+      (kelas.kelas_tentor ?? []).forEach((assignment) => {
+        const mapel = getAssignmentMapel(assignment);
+        mapelById.set(mapel.id, mapel);
+      });
+    });
+
+    return [...mapelById.values()].sort(compareMapel);
+  }, [kelasList]);
+
+  const mapelColorById = useMemo(() => new Map(
+    mapelLegend.map((mapel) => [
+      mapel.id,
+      getMapelColorClass(mapel.nama),
+    ])
+  ), [mapelLegend]);
 
   useEffect(() => {
     let active = true;
@@ -138,7 +168,7 @@ export default function DaftarKelas() {
   return (
     <DashboardLayout>
       {/* Header Halaman */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+      <div className="mb-5 flex flex-col justify-between gap-3 sm:mb-6 md:flex-row md:items-center">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Daftar Kelas</h1>
           <p className="text-gray-500 mt-1">Kelola data kelas yang berjalan di Pilar Cendekia.</p>
@@ -146,11 +176,26 @@ export default function DaftarKelas() {
         
         <button
           onClick={() => { setCreateError(''); setCreateSuccess(''); setAddKelasOpen(true); }}
-          className="flex items-center gap-2 px-5 py-2.5 bg-[#1E3A8A] text-white rounded-xl hover:bg-blue-900 transition text-sm font-semibold shadow-sm"
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#1E3A8A] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-900 md:w-auto"
         >
           <Plus className="w-4 h-4" /> Tambah Kelas
         </button>
       </div>
+
+      {mapelLegend.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 border-y border-gray-100 px-4 py-3">
+            <span className="mr-1 text-xs font-semibold text-gray-600">Keterangan mapel:</span>
+            {mapelLegend.map((mapel) => (
+              <span
+                key={mapel.id}
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset ${mapelColorById.get(mapel.id)}`}
+              >
+                <span className="font-bold">●</span>
+                {mapel.nama}
+              </span>
+            ))}
+          </div>
+        )}
 
       {/* Tabel Daftar Kelas */}
       <div className="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden">
@@ -166,14 +211,54 @@ export default function DaftarKelas() {
               title="Ubah urutan kelas"
               className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-200 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50 transition disabled:opacity-50"
             >
-              <Filter className="w-4 h-4" /> Urutkan: {sortOrder === 'asc' ? 'Ascending (6 → 9)' : 'Descending (9 → 6)'}
+              <Filter className="w-4 h-4" /> Urutkan: {sortOrder === 'asc' ? 'Ascending (SD → SMP)' : 'Descending (SMP → SD)'}
             </button>
           </div>
           
         </div>
 
-        {/* Tabel */}
-        <div className="overflow-x-auto">
+        {/* Tampilan kartu untuk mobile */}
+        <div className="space-y-3 p-3 sm:hidden">
+          {kelasList.map((kelas) => {
+            const jumlahSiswa = kelas.kelas_siswa?.length ?? 0;
+            const isFull = jumlahSiswa >= KAPASITAS_KELAS;
+            return (
+              <article key={kelas.id} className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h3 className="truncate text-base font-bold text-gray-900">{kelas.nama_kelas}</h3>
+                    <p className="mt-1 text-xs font-medium text-blue-700">{kelas.jenjang}</p>
+                  </div>
+                  <div className="flex shrink-0 gap-1">
+                    <button type="button" onClick={() => { setCreateError(''); setEditingKelas(kelas); }} className="rounded-lg p-2 text-blue-600 hover:bg-blue-50" aria-label={`Edit kelas ${kelas.nama_kelas}`}>
+                      <Edit className="h-4 w-4" />
+                    </button>
+                    <button type="button" onClick={() => handleDeleteKelas(kelas)} className="rounded-lg p-2 text-red-600 hover:bg-red-50" aria-label={`Hapus kelas ${kelas.nama_kelas}`}>
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+                <div className="mt-3 grid grid-cols-2 gap-3 border-t border-gray-100 pt-3">
+                  <div>
+                    <p className="text-xs text-gray-500">Siswa</p>
+                    <p className={`mt-1 text-sm font-bold ${isFull ? 'text-red-600' : 'text-gray-800'}`}>{jumlahSiswa}/{KAPASITAS_KELAS}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-gray-500">Harga</p>
+                    <p className="mt-1 text-sm font-bold text-gray-800">{new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(kelas.harga ?? 0)}</p>
+                  </div>
+                </div>
+                <p className="mt-3 text-xs text-gray-500">{kelas.periode_mulai || '-'} s/d {kelas.periode_selesai || '-'}</p>
+              </article>
+            );
+          })}
+          {!loading && !error && kelasList.length === 0 && (
+            <p className="p-8 text-center text-sm text-gray-500">Belum ada data kelas.</p>
+          )}
+        </div>
+
+        {/* Tabel desktop */}
+        <div className="hidden overflow-x-auto sm:block">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-gray-50 text-gray-500 text-xs uppercase tracking-wider">
@@ -203,6 +288,8 @@ export default function DaftarKelas() {
                 const jumlahSiswa = kelas.kelas_siswa?.length ?? 0;
                 const isFull = jumlahSiswa >= KAPASITAS_KELAS;
                 const percentage = Math.min((jumlahSiswa / KAPASITAS_KELAS) * 100, 100);
+                const tentorAssignments = [...(kelas.kelas_tentor ?? [])]
+                  .sort((a, b) => compareMapel(getAssignmentMapel(a), getAssignmentMapel(b)));
                 
                 return (
                   <tr key={kelas.id} className="hover:bg-gray-50 transition group">
@@ -226,7 +313,30 @@ export default function DaftarKelas() {
                         </div>
                       </div>
                     </td>
-                    <td className="p-4 text-sm text-gray-600">{getWaliKelas(kelas)}</td>
+                    <td className="p-4">
+                      <div className="flex flex-wrap gap-1.5">
+                        {tentorAssignments.length === 0 ? (
+                          <span className="text-sm text-gray-500">-</span>
+                        ) : tentorAssignments.map((assignment) => {
+                          const mapel = getAssignmentMapel(assignment);
+                          const tentorProfile = Array.isArray(assignment.tentor_profile)
+                            ? assignment.tentor_profile[0]
+                            : assignment.tentor_profile;
+                          const colorClass = mapelColorById.get(mapel.id)
+                            ?? 'bg-gray-100 text-gray-700 ring-gray-200';
+
+                          return (
+                            <span
+                              key={assignment.id}
+                              title={mapel.nama}
+                              className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${colorClass}`}
+                            >
+                              {tentorProfile?.nama ?? 'Tentor'}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </td>
                     <td className="p-4 text-sm font-semibold text-gray-700 whitespace-nowrap">
                       {new Intl.NumberFormat('id-ID', {
                         style: 'currency',
@@ -268,7 +378,7 @@ export default function DaftarKelas() {
         </div>
 
         {/* Footer Pagination */}
-        <div className="p-4 border-t border-gray-100 flex justify-between items-center text-sm text-gray-500">
+        <div className="flex flex-col gap-3 border-t border-gray-100 p-4 text-sm text-gray-500 sm:flex-row sm:items-center sm:justify-between">
           <span>
             {meta.total === 0
               ? 'Menampilkan 0 kelas'

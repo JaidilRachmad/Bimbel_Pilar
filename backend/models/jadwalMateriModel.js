@@ -1,10 +1,8 @@
 "use strict";
-/**
- * MODEL (MVC) — Jadwal & Materi Belajar
- * Tugas: Berinteraksi dengan database Supabase, aturan bisnis, dan query data sesi pembelajaran.
- */
+
 const supabase = require("../config/supabaseClient");
 const AppError = require("../utils/AppError");
+const { createPaginationMeta } = require("../utils/pagination");
 
 const TABLE = "sesi_pembelajaran";
 const TABLE_KELAS_SISWA = "kelas_siswa";
@@ -39,11 +37,10 @@ class JadwalMateriModel {
         const { rows, total } = await JadwalMateriModel.#selectPage({ offset, limit, kelas_id, tentor_id });
         return {
             items: rows,
-            meta: { page, limit, total, total_pages: Math.ceil(total / limit) },
+            meta: createPaginationMeta(page, limit, total),
         };
     }
 
-    // Khusus Siswa: Mengambil jadwal & materi berdasarkan daftar kelas yang diikuti siswa di tabel kelas_siswa[cite: 1, 20, 48]
     static async getPaginatedForSiswa(siswaId, { page, limit }) {
         const offset = (page - 1) * limit;
         
@@ -56,7 +53,7 @@ class JadwalMateriModel {
         const kelasIds = (kelasSiswaList || []).map(ks => ks.kelas_id);
 
         if (kelasIds.length === 0) {
-            return { items: [], meta: { page, limit, total: 0, total_pages: 0 } };
+            return { items: [], meta: createPaginationMeta(page, limit, 0) };
         }
 
         let query = supabase.from(TABLE).select(COLUMNS, { count: "exact" }).in("kelas_id", kelasIds);
@@ -70,7 +67,7 @@ class JadwalMateriModel {
         const total = count ?? 0;
         return {
             items: data,
-            meta: { page, limit, total, total_pages: Math.ceil(total / limit) },
+            meta: createPaginationMeta(page, limit, total),
         };
     }
 
@@ -94,12 +91,14 @@ class JadwalMateriModel {
 
     static async create(input) {
         await JadwalMateriModel.#assertClassAssignment(input.kelas_id, input.tentor_id);
+        await JadwalMateriModel.#assertNoScheduleConflict(input);
         return JadwalMateriModel.#insert(pickWritable(input));
     }
 
     static async update(id, input, tentorId) {
         await JadwalMateriModel.getByIdForTentor(id, tentorId);
         await JadwalMateriModel.#assertClassAssignment(input.kelas_id, tentorId);
+        await JadwalMateriModel.#assertNoScheduleConflict(input, id);
         const item = await JadwalMateriModel.#updateById(id, pickWritable(input), tentorId);
         if (!item) throw AppError.notFound(NOT_FOUND);
         return item;
@@ -116,9 +115,30 @@ class JadwalMateriModel {
             .select("id")
             .eq("kelas_id", kelasId)
             .eq("tentor_id", tentorId)
+            .limit(1)
             .maybeSingle();
         if (error) throw error;
         if (!data) throw AppError.forbidden("Kelas ini tidak termasuk kelas yang Anda ampu.");
+    }
+
+    static async #assertNoScheduleConflict({ tentor_id, tanggal, jam_mulai, jam_selesai }, excludedSessionId) {
+        let query = supabase
+            .from(TABLE)
+            .select("id")
+            .eq("tentor_id", tentor_id)
+            .eq("tanggal", tanggal)
+            .lt("jam_mulai", jam_selesai)
+            .gt("jam_selesai", jam_mulai);
+
+        if (excludedSessionId) query = query.neq("id", excludedSessionId);
+
+        const { data, error } = await query.limit(1).maybeSingle();
+        if (error) throw error;
+        if (data) {
+            throw AppError.conflict(
+                "Jadwal bentrok: Anda sudah memiliki sesi lain pada tanggal dan jam tersebut. Ubah tanggal atau jam sebelum menyimpan."
+            );
+        }
     }
 
     static async #selectPage({ offset, limit, kelas_id, tentor_id }) {

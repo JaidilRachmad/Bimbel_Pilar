@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { X } from 'lucide-react'
+import { capitalizeNameWords } from '../../utils/nameUtils'
 
 export default function AddKelasCard({
   mode = 'create',
@@ -29,7 +30,6 @@ const formatRupiah = (value) => {
 }
 const handleHargaChange = (event) => {
   const digits = event.target.value.replace(/\D/g, '')
-  // batasi panjang agar tidak overflow (maks 9 digit = 999.999.999)
   setHarga(digits.slice(0, 9))
 }
   const hargaNumber = Number(harga || 0)
@@ -39,7 +39,7 @@ const handleHargaChange = (event) => {
     event.preventDefault()
     if (!hargaValid || !periodeMulai || !periodeSelesai || periodeMulai > periodeSelesai) return
     onSubmit({
-      nama_kelas: namaKelas.trim(),
+      nama_kelas: capitalizeNameWords(namaKelas.trim()),
       jenjang,
       harga: hargaNumber,
       periode_mulai: periodeMulai,
@@ -48,12 +48,12 @@ const handleHargaChange = (event) => {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4" role="presentation">
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/60 p-3 sm:p-4" role="presentation">
       <section
         role="dialog"
         aria-modal="true"
         aria-labelledby="add-kelas-title"
-        className="w-full max-w-lg rounded-2xl border border-indigo-100 bg-white p-6 shadow-2xl"
+        className="my-auto max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-indigo-100 bg-white p-4 shadow-2xl sm:p-6"
       >
         <div className="mb-6 flex items-start justify-between">
           <div>
@@ -80,14 +80,14 @@ const handleHargaChange = (event) => {
             Nama kelas
             <input
               value={namaKelas}
-              onChange={(event) => setNamaKelas(event.target.value)}
+              onChange={(event) => setNamaKelas(capitalizeNameWords(event.target.value))}
               required
               maxLength={50}
               pattern="[A-Za-z0-9 .()\-]+"
               title="Gunakan huruf, angka, spasi, titik, tanda hubung, atau kurung."
               className="mt-1.5 w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
             />
-            <span className="mt-1 block text-xs font-normal text-gray-500">Contoh: 6A Reguler.</span>
+            <span className="mt-1 block text-xs font-normal text-gray-500">Contoh: Kelas 6 Reguler.</span>
           </label>
 
           <label className="block text-sm font-medium text-gray-700">

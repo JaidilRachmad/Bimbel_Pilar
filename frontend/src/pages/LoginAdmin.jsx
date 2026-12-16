@@ -20,18 +20,29 @@ export default function LoginAdmin() {
   const [remember, setRemember] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [sendingReset, setSendingReset] = useState(false)
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
-  const [lockSeconds, setLockSeconds] = useState(0)
+  const [lockUntil, setLockUntil] = useState(0)
+  const [now, setNow] = useState(0)
+  const [remainingAttempts, setRemainingAttempts] = useState(null)
 
+  const lockSeconds = Math.max(0, Math.ceil((lockUntil - now) / 1000))
   const locked = lockSeconds > 0
 
-  // Hitung mundur saat akun terkunci (HTTP 429 dari backend)
+  // Hitung mundur berdasarkan waktu aktual agar tetap akurat setelah tab tidak aktif.
   useEffect(() => {
-    if (lockSeconds <= 0) return
-    const id = setTimeout(() => setLockSeconds((s) => s - 1), 1000)
-    return () => clearTimeout(id)
-  }, [lockSeconds])
+    if (!lockUntil) return
+    const id = window.setInterval(() => {
+      const currentTime = Date.now()
+      setNow(currentTime)
+      if (currentTime >= lockUntil) {
+        setLockUntil(0)
+        setRemainingAttempts(null)
+      }
+    }, 1000)
+    return () => window.clearInterval(id)
+  }, [lockUntil])
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -50,31 +61,45 @@ export default function LoginAdmin() {
       login(data, remember)
     } catch (err) {
       const e2 = getErrorInfo(err)
-      let msg = e2.message
-      if (e2.status === 429 && e2.retryAfter) setLockSeconds(e2.retryAfter)
-      if (e2.status === 401 && typeof e2.remainingAttempts === 'number') {
-        msg += ` Sisa percobaan: ${e2.remainingAttempts}.`
+      if (e2.status === 429 && e2.retryAfter) {
+        const currentTime = Date.now()
+        setNow(currentTime)
+        setLockUntil(currentTime + e2.retryAfter * 1000)
       }
-      setError(msg)
+      if (typeof e2.remainingAttempts === 'number') {
+        setRemainingAttempts(e2.remainingAttempts)
+      }
+      setError(e2.message)
       setLoading(false)
     }
   }
 
   async function handleForgotPassword() {
+    if (sendingReset || loading) return
+
     setError('')
     setInfo('')
     if (!email.trim()) {
       setError('Isi email terlebih dahulu, lalu klik "Lupa Password?".')
       return
     }
-    const { error: resetError } = await supabase.auth.resetPasswordForEmail(
-      email.trim().toLowerCase(),
-      { redirectTo: `${window.location.origin}/reset-password` }
-    )
-    if (resetError) {
+
+    setSendingReset(true)
+    try {
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(
+        email.trim().toLowerCase(),
+        { redirectTo: `${window.location.origin}/reset-password?flow=recovery` }
+      )
+
+      if (resetError) {
+        setError('Gagal mengirim email reset password. Coba lagi nanti.')
+      } else {
+        setInfo('Jika email terdaftar, tautan reset password telah dikirim.')
+      }
+    } catch {
       setError('Gagal mengirim email reset password. Coba lagi nanti.')
-    } else {
-      setInfo('Jika email terdaftar, tautan reset password telah dikirim.')
+    } finally {
+      setSendingReset(false)
     }
   }
 
@@ -91,18 +116,20 @@ export default function LoginAdmin() {
             id="email"
             type="email"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) => {
+              setEmail(e.target.value)
+              setRemainingAttempts(null)
+              setError('')
+              setInfo('')
+            }}
             placeholder="nama@email.com"
             autoComplete="username"
-            disabled={loading}
+            disabled={loading || sendingReset}
           />
         </div>
 
         <div className="field-label">
           <label htmlFor="password">Password</label>
-          <button type="button" className="link-btn" onClick={handleForgotPassword}>
-            Lupa Password?
-          </button>
         </div>
         <div className="field">
           <Lock size={16} />
@@ -113,7 +140,7 @@ export default function LoginAdmin() {
             onChange={(e) => setPassword(e.target.value)}
             placeholder="••••••••"
             autoComplete="current-password"
-            disabled={loading}
+            disabled={loading || sendingReset}
           />
           <button
             type="button"
@@ -125,19 +152,37 @@ export default function LoginAdmin() {
           </button>
         </div>
 
+        <div className="field-label">
+          <span />
+          <button
+            type="button"
+            className="link-btn"
+            onClick={handleForgotPassword}
+            disabled={loading || sendingReset}
+          >
+            {sendingReset ? 'Mengirim tautan...' : 'Lupa Password?'}
+          </button>
+        </div>
+
         <label className="check-row">
           <input
             type="checkbox"
             checked={remember}
             onChange={(e) => setRemember(e.target.checked)}
+            disabled={loading || sendingReset}
           />
           Ingat saya di perangkat ini
         </label>
 
         {error && <div className="alert alert-error" role="alert">{error}</div>}
         {info && <div className="alert alert-info" role="status">{info}</div>}
+        {remainingAttempts !== null && (
+          <div className="alert alert-info" role="status" aria-live="polite">
+            Sisa percobaan: {remainingAttempts}
+          </div>
+        )}
 
-        <button type="submit" className="btn-primary" disabled={loading || locked}>
+        <button type="submit" className="btn-primary" disabled={loading || locked || sendingReset}>
           {loading ? (
             <span className="spinner" />
           ) : locked ? (

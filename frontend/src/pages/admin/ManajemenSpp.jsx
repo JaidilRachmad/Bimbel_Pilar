@@ -1,10 +1,26 @@
 import React, { useState, useEffect } from 'react';
 import DashboardLayout from '../../layouts/DashboardLayout';
-import api from '../../services/api';
+import {
+  deleteTagihanSpp,
+  getAllTagihanSpp,
+  markTagihanSppAsPaid,
+  unblockTagihanSpp,
+  updateTagihanSppDetails,
+} from '../../services/tagihanSppService';
 import { 
   CheckCircle2, XCircle, Loader2, 
-  Trash2, Edit, Search, Filter, ChevronDown, ChevronRight, User, X
+  Trash2, Edit, Search, Filter, ChevronDown, ChevronRight, User, X, Unlock
 } from 'lucide-react';
+
+const PAGE_SIZE = 10;
+
+const getCurrentMonthBill = (tagihan) => {
+  const today = new Date();
+  return tagihan.find((item) =>
+    Number(item.bulan) === today.getMonth() + 1 &&
+    Number(item.tahun) === today.getFullYear()
+  );
+};
 
 export default function ManajemenSpp() {
   const [dataSpp, setDataSpp] = useState([]);
@@ -14,27 +30,29 @@ export default function ManajemenSpp() {
   const [searchQuery, setSearchQuery] = useState('');
   const [filterKelas, setFilterKelas] = useState('Semua Kelas');
   const [filterStatus, setFilterStatus] = useState('Semua Status');
+  const [page, setPage] = useState(1);
   const [expandedStudents, setExpandedStudents] = useState({});
 
   // State untuk Edit Modal
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editingSppData, setEditingSppData] = useState(null);
   const [editDate, setEditDate] = useState('');
+  const [editNominal, setEditNominal] = useState(''); 
   const [isSaving, setIsSaving] = useState(false);
 
   const fetchTagihan = async () => {
     setIsLoading(true);
     try {
-      // Ambil semua halaman (backend default 10 per halaman, maksimal 100)
       const fetchedItems = [];
       let currentPage = 1;
       let totalPages = 1;
       do {
-        const response = await api.get('/tagihan-spp', { params: { page: currentPage, limit: 100 } });
-        const rawData = response.data;
-        const pageItems = rawData?.data?.data || rawData?.data || rawData || [];
-        fetchedItems.push(...(Array.isArray(pageItems) ? pageItems : []));
-        totalPages = rawData?.data?.meta?.total_pages || 1;
+        const result = await getAllTagihanSpp({ page: currentPage, limit: 100 });
+        if (!Array.isArray(result?.data) || !Number.isInteger(result.meta?.total_pages)) {
+          throw new Error('Format data tagihan SPP dari server tidak valid.');
+        }
+        fetchedItems.push(...result.data);
+        totalPages = result.meta.total_pages;
         currentPage += 1;
       } while (currentPage <= totalPages);
 
@@ -57,7 +75,6 @@ export default function ManajemenSpp() {
           ...item,
           metode_pembayaran: metodeTersimpan,
           tanggal_pembayaran: tanggalTersimpan,
-          // MENGHAPUS DATA DUMMY KELAS (Menggunakan data asli dari database)
           kelas_name: item.siswa_profile?.kelas_siswa?.[0]?.kelas?.nama_kelas || '-'
         };
       });
@@ -92,7 +109,7 @@ export default function ManajemenSpp() {
     if(!window.confirm(`Yakin ingin melunasi SPP ${spp.siswa_profile?.nama}?`)) return;
 
     try {
-      await api.put(`/tagihan-spp/${spp.id}/bayar`, {
+      await markTagihanSppAsPaid(spp.id, {
         tanggal_pembayaran: new Date().toISOString().split('T')[0], 
         metode_pembayaran: spp.metode_pembayaran
       });
@@ -105,37 +122,67 @@ export default function ManajemenSpp() {
 
   const handleHapus = async (id) => {
     if (!window.confirm("Yakin ingin menghapus tagihan ini?")) return;
-
     try {
-      await api.delete(`/tagihan-spp/${id}`);
+      await deleteTagihanSpp(id);
       fetchTagihan();
     } catch (error) {
       alert(error.response?.data?.message || "Gagal menghapus tagihan");
     }
   };
 
+  // --- LOGIKA POIN 2: EDIT NOMINAL & TANGGAL ---
   const handleOpenEdit = (spp) => {
     setEditingSppData(spp);
+    
     setEditDate(spp.tanggal_pembayaran !== '-' ? spp.tanggal_pembayaran : new Date().toISOString().split('T')[0]);
+    
+    let nominalAwal = spp.nominal || 0;
+    if (spp.bulan === 6) { 
+      nominalAwal = nominalAwal / 2; 
+    }
+    
+    setEditNominal(nominalAwal);
     setIsEditModalOpen(true);
   };
 
   const handleSaveEdit = async () => {
     if (!editDate) return alert("Pilih tanggal terlebih dahulu");
-    setIsSaving(true);
+    if (!editNominal || editNominal < 0) return alert("Nominal tidak valid");
     
+    setIsSaving(true);
     try {
-      await api.put(`/tagihan-spp/${editingSppData.id}/edit-tanggal`, {
-        tanggal_pembayaran: editDate
+      await updateTagihanSppDetails(editingSppData.id, {
+        tanggal_pembayaran: editDate,
+        nominal: parseInt(editNominal) 
       });
-      alert("Tanggal pembayaran berhasil diperbarui!");
+      alert("Data tagihan berhasil diperbarui!");
       setIsEditModalOpen(false);
       fetchTagihan(); 
     } catch (error) {
       console.error(error);
-      alert(error.response?.data?.message || "Gagal menyimpan tanggal.");
+      alert(error.response?.data?.message || "Gagal menyimpan data.");
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  // Tombol tetap per siswa, tetapi hanya membuka tagihan bulan berjalan.
+  const handleBukaBlokir = async (siswa) => {
+    const tagihanBulanIni = getCurrentMonthBill(siswa.tagihan);
+    if (!tagihanBulanIni || !tagihanBulanIni.is_blocked) return;
+
+    const konfirmasi = window.confirm(
+      `Buka blokir SPP bulan ini untuk ${siswa.nama}?\n\nPastikan pembayaran sudah diverifikasi.`
+    );
+    if (!konfirmasi) return;
+
+    try {
+      await unblockTagihanSpp(tagihanBulanIni.id);
+      
+      alert(`Blokir akses untuk ${siswa.nama} berhasil dibuka!`);
+      fetchTagihan(); 
+    } catch (error) {
+      alert(error.response?.data?.message || "Gagal membuka blokir.");
     }
   };
 
@@ -160,14 +207,22 @@ export default function ManajemenSpp() {
     return acc;
   }, {});
 
-  const studentsList = Object.values(groupedByStudent);
+  const studentsList = Object.values(groupedByStudent).sort((first, second) => (
+    first.nama.localeCompare(second.nama, 'id', { sensitivity: 'base' })
+  ));
+  const totalPages = Math.ceil(studentsList.length / PAGE_SIZE);
+  const currentPage = Math.min(page, Math.max(totalPages, 1));
+  const visibleStudents = studentsList.slice(
+    (currentPage - 1) * PAGE_SIZE,
+    currentPage * PAGE_SIZE,
+  );
   const uniqueKelas = ['Semua Kelas', ...new Set(dataSpp.map(item => item.kelas_name))];
 
   return (
     <DashboardLayout>
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">Manajemen SPP</h1>
-        <p className="text-gray-500 mt-1">Kelola tagihan bulanan. Klik pada nama siswa untuk melihat rincian bulan.</p>
+      <div className="mb-5 sm:mb-6">
+        <h1 className="text-xl sm:text-2xl font-bold text-gray-900">Manajemen SPP</h1>
+        <p className="text-gray-500 mt-1">Kelola tagihan bulanan. Klik pada nama siswa untuk melihat rincian.</p>
       </div>
 
       <div className="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden">
@@ -180,7 +235,10 @@ export default function ManajemenSpp() {
               type="text" 
               placeholder="Cari nama siswa..." 
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setPage(1);
+              }}
               className="w-full pl-10 pr-4 py-2.5 bg-white border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none"
             />
           </div>
@@ -189,7 +247,10 @@ export default function ManajemenSpp() {
             <div className="relative w-1/2 md:w-auto">
               <select 
                 value={filterKelas}
-                onChange={(e) => setFilterKelas(e.target.value)}
+                onChange={(e) => {
+                  setFilterKelas(e.target.value);
+                  setPage(1);
+                }}
                 className="w-full appearance-none pl-4 pr-10 py-2.5 bg-white border border-gray-300 rounded-xl text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer"
               >
                 {uniqueKelas.map((kelas, idx) => (
@@ -202,7 +263,10 @@ export default function ManajemenSpp() {
             <div className="relative w-1/2 md:w-auto">
               <select 
                 value={filterStatus}
-                onChange={(e) => setFilterStatus(e.target.value)}
+                onChange={(e) => {
+                  setFilterStatus(e.target.value);
+                  setPage(1);
+                }}
                 className="w-full appearance-none pl-4 pr-10 py-2.5 bg-white border border-gray-300 rounded-xl text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer"
               >
                 <option value="Semua Status">Semua Status</option>
@@ -214,8 +278,83 @@ export default function ManajemenSpp() {
           </div>
         </div>
 
-        {/* TABEL UTAMA */}
-        <div className="overflow-x-auto">
+        {/* TAMPILAN KARTU MOBILE */}
+        <div className="space-y-3 p-3 md:hidden">
+          {isLoading ? (
+            <div className="flex h-40 items-center justify-center">
+              <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+            </div>
+          ) : studentsList.length > 0 ? studentsList.map((siswa) => {
+            const isAllLunas = siswa.tagihan.every((tagihan) => tagihan.status === 'Lunas');
+            const tagihanBulanIni = getCurrentMonthBill(siswa.tagihan);
+            const hasBlockedBill = tagihanBulanIni?.is_blocked === true;
+            const isExpanded = expandedStudents[siswa.siswa_id];
+            return (
+              <article key={siswa.siswa_id} className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+                <button
+                  type="button"
+                  onClick={() => toggleStudent(siswa.siswa_id)}
+                  className="flex w-full items-center gap-3 p-4 text-left"
+                >
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-600">
+                    <User className="h-5 w-5" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-bold text-gray-900">{siswa.nama}</p>
+                    <p className="mt-0.5 text-xs text-gray-500">{siswa.kelas} · {siswa.tagihan.length} bulan</p>
+                  </div>
+                  {isExpanded ? <ChevronDown className="h-5 w-5 text-gray-400" /> : <ChevronRight className="h-5 w-5 text-gray-400" />}
+                </button>
+                <div className="flex items-center justify-between border-t border-gray-100 px-4 py-3">
+                  <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${isAllLunas ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                    {isAllLunas ? 'Semua Lunas' : 'Ada Tunggakan'}
+                  </span>
+                  {hasBlockedBill && (
+                    <button type="button" onClick={() => handleBukaBlokir(siswa)} className="flex items-center gap-1 rounded-lg bg-orange-100 px-2.5 py-1.5 text-xs font-bold text-orange-700">
+                      <Unlock className="h-3.5 w-3.5" /> Buka Blokir
+                    </button>
+                  )}
+                </div>
+                {isExpanded && (
+                  <div className="space-y-2 border-t border-gray-100 bg-gray-50 p-3">
+                    {siswa.tagihan.map((tagihan) => (
+                      <div key={tagihan.id} className="rounded-lg border border-gray-200 bg-white p-3">
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <p className="text-sm font-bold text-gray-900">{new Date(tagihan.tahun, tagihan.bulan - 1).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}</p>
+                            <p className="mt-1 text-sm font-semibold text-gray-700">Rp {(tagihan.nominal || 0).toLocaleString('id-ID')}</p>
+                          </div>
+                          <span className={`rounded-full px-2 py-1 text-[10px] font-bold ${tagihan.status === 'Lunas' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                            {tagihan.status}
+                          </span>
+                        </div>
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          {tagihan.status !== 'Lunas' && (
+                            <>
+                              <select value={tagihan.metode_pembayaran} onChange={(event) => handleMetodeChange(tagihan.id, event.target.value)} className="flex-1 rounded-lg border border-gray-200 px-2 py-2 text-xs">
+                                <option value="Transfer">Transfer</option>
+                                <option value="Tunai">Tunai</option>
+                                <option value="QRIS">QRIS</option>
+                              </select>
+                              <button type="button" onClick={() => handleTandaiLunas(tagihan)} className="rounded-lg bg-green-600 px-3 py-2 text-xs font-bold text-white">Lunas</button>
+                            </>
+                          )}
+                          <button type="button" onClick={() => handleOpenEdit(tagihan)} className="rounded-lg border border-gray-200 p-2 text-blue-600" aria-label="Edit tagihan"><Edit className="h-4 w-4" /></button>
+                          <button type="button" onClick={() => handleHapus(tagihan.id)} className="rounded-lg border border-gray-200 p-2 text-red-600" aria-label="Hapus tagihan"><Trash2 className="h-4 w-4" /></button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </article>
+            );
+          }) : (
+            <p className="p-8 text-center text-sm text-gray-500">Tidak ada data SPP ditemukan.</p>
+          )}
+        </div>
+
+        {/* TABEL UTAMA DESKTOP */}
+        <div className="hidden overflow-x-auto md:block">
           {isLoading ? (
             <div className="flex justify-center items-center h-40">
               <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
@@ -232,9 +371,11 @@ export default function ManajemenSpp() {
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {studentsList.length > 0 ? (
-                  studentsList.map((siswa) => {
+                  visibleStudents.map((siswa) => {
                     const isExpanded = expandedStudents[siswa.siswa_id];
                     const isAllLunas = siswa.tagihan.every(t => t.status === 'Lunas');
+                    const tagihanBulanIni = getCurrentMonthBill(siswa.tagihan);
+                    const hasBlockedBill = tagihanBulanIni?.is_blocked === true;
 
                     return (
                       <React.Fragment key={siswa.siswa_id}>
@@ -265,8 +406,29 @@ export default function ManajemenSpp() {
                               {isAllLunas ? 'Semua Lunas' : 'Ada Tunggakan'}
                             </span>
                           </td>
-                          <td className="p-4 text-center text-sm text-blue-600 font-semibold hover:underline">
-                            {isExpanded ? 'Tutup Detail' : 'Lihat Detail'}
+                          
+                          {/* KOLOM AKSI UTAMA (SISWA) */}
+                          <td className="p-4 text-center">
+                            <div className="flex items-center justify-center gap-3">
+                              {/* Tombol Buka Blokir (Poin 8) di card siswa */}
+                              {hasBlockedBill && (
+                                <button 
+                                  onClick={(e) => { 
+                                    e.stopPropagation(); // Mencegah accordion buka/tutup
+                                    handleBukaBlokir(siswa); 
+                                  }}
+                                  className="px-3 py-1.5 bg-orange-100 text-orange-700 hover:bg-orange-200 rounded-lg text-xs font-bold flex items-center gap-1 transition"
+                                  title="Buka blokir tagihan bulan ini"
+                                >
+                                  <Unlock className="w-3.5 h-3.5" />
+                                  Buka Blokir
+                                </button>
+                              )}
+                              
+                              <span className="text-sm text-blue-600 font-semibold hover:underline">
+                                {isExpanded ? 'Tutup Detail' : 'Lihat Detail'}
+                              </span>
+                            </div>
                           </td>
                         </tr>
 
@@ -289,8 +451,12 @@ export default function ManajemenSpp() {
                                   <tbody className="divide-y divide-gray-100">
                                     {siswa.tagihan.map((spp) => (
                                       <tr key={spp.id} className="hover:bg-gray-50">
-                                        <td className="p-3 text-sm font-medium text-gray-800">
+                                        <td className="p-3 text-sm font-medium text-gray-800 flex items-center gap-2">
                                           {new Date(spp.tahun, spp.bulan - 1).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}
+                                          {/* Label Blokir Kecil (Hanya muncul jika belum lunas) */}
+                                          {spp.is_blocked && (
+                                            <span className="px-2 py-0.5 bg-red-100 text-red-600 rounded text-[10px] font-bold">BLOKIR</span>
+                                          )}
                                         </td>
                                         <td className="p-3 text-sm text-gray-600">
                                           Rp {spp.nominal ? spp.nominal.toLocaleString('id-ID') : 0}
@@ -320,7 +486,7 @@ export default function ManajemenSpp() {
                                           </select>
                                         </td>
                                         
-                                        {/* KOLOM AKSI */}
+                                        {/* KOLOM AKSI DALAM TABEL */}
                                         <td className="p-3">
                                           <div className="flex items-center justify-center gap-1.5">
                                             
@@ -333,11 +499,9 @@ export default function ManajemenSpp() {
                                               </button>
                                             )}
 
-                                            {spp.status === 'Lunas' && (
-                                              <button onClick={() => handleOpenEdit(spp)} className="p-1 text-orange-500 hover:bg-orange-50 rounded" title="Edit Tanggal">
-                                                <Edit className="w-4 h-4" />
-                                              </button>
-                                            )}
+                                            <button onClick={() => handleOpenEdit(spp)} className="p-1 text-orange-500 hover:bg-orange-50 rounded" title="Edit Nominal/Tanggal">
+                                              <Edit className="w-4 h-4" />
+                                            </button>
                                             
                                             <button onClick={() => handleHapus(spp.id)} className="p-1 text-red-600 hover:bg-red-50 rounded" title="Hapus">
                                               <Trash2 className="w-4 h-4" />
@@ -368,30 +532,75 @@ export default function ManajemenSpp() {
           )}
         </div>
         
-        <div className="p-4 border-t border-gray-100 flex justify-between items-center text-sm text-gray-500 bg-gray-50">
-          <span>Total {studentsList.length} Siswa</span>
+        <div className="p-4 border-t border-gray-100 flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-center text-sm text-gray-500 bg-gray-50">
+          <span>
+            {studentsList.length === 0
+              ? 'Menampilkan 0 siswa'
+              : `Menampilkan ${(currentPage - 1) * PAGE_SIZE + 1}-${Math.min(currentPage * PAGE_SIZE, studentsList.length)} dari ${studentsList.length} siswa`}
+          </span>
+          <div className="flex items-center gap-2 self-end sm:self-auto">
+            <button
+              type="button"
+              onClick={() => setPage(currentPage - 1)}
+              disabled={isLoading || currentPage <= 1}
+              aria-label="Halaman sebelumnya"
+              className="px-3 py-1 border border-gray-200 rounded hover:bg-white disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Prev
+            </button>
+            <span className="min-w-12 text-center font-semibold text-gray-700">
+              {totalPages ? `${currentPage} / ${totalPages}` : '0'}
+            </span>
+            <button
+              type="button"
+              onClick={() => setPage(currentPage + 1)}
+              disabled={isLoading || currentPage >= totalPages}
+              aria-label="Halaman berikutnya"
+              className="px-3 py-1 border border-gray-200 rounded hover:bg-white disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Next
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* ================= MODAL EDIT TANGGAL PEMBAYARAN ================= */}
+      {/* ================= MODAL EDIT TANGGAL & NOMINAL ================= */}
       {isEditModalOpen && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
           <div className="bg-white rounded-2xl w-full max-w-md shadow-xl overflow-hidden">
             <div className="p-5 border-b border-gray-100 flex justify-between items-center bg-gray-50">
-              <h3 className="text-lg font-bold text-gray-800">Edit Tanggal Pembayaran</h3>
+              <h3 className="text-lg font-bold text-gray-800">Edit Tagihan SPP</h3>
               <button onClick={() => setIsEditModalOpen(false)} className="text-gray-400 hover:text-red-500">
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="p-6">
-              <p className="text-sm text-gray-600 mb-4">Siswa: <span className="font-bold text-gray-900">{editingSppData?.siswa_profile?.nama}</span></p>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Tanggal Pembayaran</label>
-              <input 
-                type="date" 
-                value={editDate} 
-                onChange={(e) => setEditDate(e.target.value)}
-                className="w-full px-4 py-2.5 bg-gray-50 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
-              />
+            <div className="p-6 space-y-4">
+              <p className="text-sm text-gray-600">Siswa: <span className="font-bold text-gray-900">{editingSppData?.siswa_profile?.nama}</span></p>
+              
+              {/* Input Nominal */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Nominal Tagihan (Rp)</label>
+                <input 
+                  type="number" 
+                  value={editNominal} 
+                  onChange={(e) => setEditNominal(e.target.value)}
+                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none font-bold text-gray-800"
+                />
+                {editingSppData?.bulan === 6 && (
+                  <p className="text-xs text-orange-500 mt-1 font-medium">*Nominal otomatis disesuaikan dengan diskon 50% bulan Juni.</p>
+                )}
+              </div>
+
+              {/* Input Tanggal */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Tanggal Pembayaran</label>
+                <input 
+                  type="date" 
+                  value={editDate} 
+                  onChange={(e) => setEditDate(e.target.value)}
+                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
+                />
+              </div>
             </div>
             <div className="p-4 border-t border-gray-100 flex justify-end gap-2 bg-gray-50">
               <button onClick={() => setIsEditModalOpen(false)} className="px-4 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-200 rounded-lg transition">Batal</button>
