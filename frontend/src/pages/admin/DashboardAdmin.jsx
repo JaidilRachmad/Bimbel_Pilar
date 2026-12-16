@@ -19,6 +19,7 @@ import DashboardLayout from '../../layouts/DashboardLayout';
 import { getAllKelas } from '../../services/kelasService';
 import { getAllTagihanSpp } from '../../services/tagihanSppService';
 import { getAllUsers } from '../../services/userService';
+import { getServerTime } from '../../services/systemService';
 import { getMonthNumber } from '../../utils/helper';
 
 const REFRESH_INTERVAL = 60_000;
@@ -38,13 +39,6 @@ function formatRupiah(value) {
     currency: 'IDR',
     maximumFractionDigits: 0,
   }).format(value);
-}
-
-function getLocalDateKey(date = new Date()) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
 }
 
 function getBillStatus(bill) {
@@ -92,17 +86,22 @@ function formatBillPeriod(bill) {
   if (!Number.isInteger(resolvedMonth) || resolvedMonth < 1 || resolvedMonth > 12 || !Number.isInteger(year)) {
     return 'Periode tagihan';
   }
-  return new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' })
-    .format(new Date(year, resolvedMonth - 1, 1));
+  return new Intl.DateTimeFormat('id-ID', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'Asia/Jakarta',
+  })
+    .format(new Date(Date.UTC(year, resolvedMonth - 1, 1, 12)));
 }
 
 function formatDueDate(value) {
   if (!value) return 'Jatuh tempo belum diatur';
-  const date = new Date(`${value}T00:00:00`);
+  const date = new Date(`${value}T00:00:00+07:00`);
   if (Number.isNaN(date.getTime())) return 'Jatuh tempo belum diatur';
   return `Jatuh tempo ${new Intl.DateTimeFormat('id-ID', {
     day: 'numeric',
     month: 'short',
+    timeZone: 'Asia/Jakarta',
   }).format(date)}`;
 }
 
@@ -156,6 +155,7 @@ export default function DashboardAdmin() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [lastUpdated, setLastUpdated] = useState(null);
+  const [serverTime, setServerTime] = useState(null);
   const requestInFlight = useRef(false);
   const mounted = useRef(false);
 
@@ -168,19 +168,20 @@ export default function DashboardAdmin() {
     }
 
     try {
-      const [students, tutors, classes, allBills] = await Promise.all([
+      const [students, tutors, classes, allBills, currentServerTime] = await Promise.all([
         getAllUsers('siswa'),
         getAllUsers('tentor'),
         loadAllClasses(),
         loadAllBills(),
+        getServerTime(),
       ]);
 
       if (!Array.isArray(students?.users) || !Array.isArray(tutors?.users)) {
         throw new Error('Format data pengguna dari server tidak valid.');
       }
 
-      const now = new Date();
-      const today = getLocalDateKey(now);
+      const now = new Date(currentServerTime.timestamp);
+      const today = currentServerTime.date;
       const paidBills = allBills.filter((bill) => getBillStatus(bill) === 'lunas');
       const unpaidBills = allBills
         .filter((bill) => getBillStatus(bill) === 'belum bayar')
@@ -209,7 +210,9 @@ export default function DashboardAdmin() {
           allPaidAmount: amountFor(paidBills),
           allUnpaidAmount: amountFor(unpaidBills),
           unpaidPreview: unpaidBills.slice(0, MAX_UNPAID_PREVIEW),
+          todayDate: today,
         });
+        setServerTime(currentServerTime);
         setLastUpdated(now);
       }
     } catch (requestError) {
@@ -245,12 +248,13 @@ export default function DashboardAdmin() {
           : 0;
       })()
     : 0;
-  const todayLabel = new Intl.DateTimeFormat('id-ID', {
+  const todayLabel = serverTime ? new Intl.DateTimeFormat('id-ID', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
     year: 'numeric',
-  }).format(new Date());
+    timeZone: serverTime.timeZone,
+  }).format(new Date(serverTime.timestamp)) : 'Memuat waktu server...';
 
   return (
     <DashboardLayout>
@@ -277,7 +281,11 @@ export default function DashboardAdmin() {
                 </p>
                 <p className="mt-1 text-xs text-blue-100">
                   {lastUpdated
-                    ? `Sinkron ${new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit' }).format(lastUpdated)}`
+                    ? `Sinkron ${new Intl.DateTimeFormat('id-ID', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                      timeZone: serverTime?.timeZone || 'Asia/Jakarta',
+                    }).format(lastUpdated)} WIB`
                     : 'Menunggu sinkronisasi'}
                 </p>
               </div>
@@ -425,7 +433,9 @@ export default function DashboardAdmin() {
                 </div>
                 <ul className="divide-y divide-slate-100">
                   {metrics.unpaidPreview.map((bill) => {
-                    const overdue = bill.tanggal_jatuh_tempo && bill.tanggal_jatuh_tempo < getLocalDateKey();
+                    const overdue = bill.tanggal_jatuh_tempo
+                      && metrics?.todayDate
+                      && bill.tanggal_jatuh_tempo < metrics.todayDate;
                     return (
                       <li key={bill.id} className="grid gap-3 px-5 py-4 transition hover:bg-blue-50/40 md:grid-cols-[minmax(220px,1.5fr)_minmax(130px,0.8fr)_minmax(150px,0.9fr)_auto] md:items-center md:gap-4">
                         <div className="flex min-w-0 items-center gap-3">

@@ -27,7 +27,7 @@ export default function LoginToken() {
   useEffect(() => {
     if (!lockUntil) return
     const id = window.setInterval(() => {
-      const currentTime = Date.now()
+      const currentTime = performance.now()
       setNow(currentTime)
       if (currentTime >= lockUntil) {
         setLockUntil(0)
@@ -55,7 +55,7 @@ export default function LoginToken() {
     } catch (err) {
       const errorInfo = getErrorInfo(err)
       if (errorInfo.status === 429 && errorInfo.retryAfter) {
-        const currentTime = Date.now()
+        const currentTime = performance.now()
         setNow(currentTime)
         setLockUntil(currentTime + errorInfo.retryAfter * 1000)
       }

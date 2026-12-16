@@ -52,7 +52,8 @@ function formatTanggal(tanggal) {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
-  }).format(new Date(`${tanggal}T00:00:00`))
+    timeZone: 'Asia/Jakarta',
+  }).format(new Date(`${tanggal}T00:00:00+07:00`))
 }
 
 function getMonthKey(tanggal) {
@@ -143,8 +144,11 @@ export default function DashboardTentor() {
         return {
           key,
           count,
-          label: new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' })
-            .format(new Date(year, month - 1, 1)),
+          label: new Intl.DateTimeFormat('id-ID', {
+            month: 'long',
+            year: 'numeric',
+            timeZone: 'Asia/Jakarta',
+          }).format(new Date(Date.UTC(year, month - 1, 1, 12))),
         }
       })
   }, [sessions])

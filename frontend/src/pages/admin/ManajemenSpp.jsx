@@ -7,6 +7,8 @@ import {
   unblockTagihanSpp,
   updateTagihanSppDetails,
 } from '../../services/tagihanSppService';
+import { getServerTime } from '../../services/systemService';
+import { getMonthName } from '../../utils/helper';
 import { 
   CheckCircle2, XCircle, Loader2, 
   Trash2, Edit, Search, Filter, ChevronDown, ChevronRight, User, X, Unlock
@@ -14,16 +16,17 @@ import {
 
 const PAGE_SIZE = 10;
 
-const getCurrentMonthBill = (tagihan) => {
-  const today = new Date();
+const getCurrentMonthBill = (tagihan, serverTime) => {
+  if (!serverTime) return undefined;
   return tagihan.find((item) =>
-    Number(item.bulan) === today.getMonth() + 1 &&
-    Number(item.tahun) === today.getFullYear()
+    Number(item.bulan) === serverTime.month &&
+    Number(item.tahun) === serverTime.year
   );
 };
 
 export default function ManajemenSpp() {
   const [dataSpp, setDataSpp] = useState([]);
+  const [serverTime, setServerTime] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
 
   // State Pencarian & Filter
@@ -43,6 +46,7 @@ export default function ManajemenSpp() {
   const fetchTagihan = async () => {
     setIsLoading(true);
     try {
+      const currentServerTime = await getServerTime();
       const fetchedItems = [];
       let currentPage = 1;
       let totalPages = 1;
@@ -80,6 +84,7 @@ export default function ManajemenSpp() {
       });
 
       setDataSpp(Array.isArray(mappedData) ? mappedData : []);
+      setServerTime(currentServerTime);
     } catch (error) {
       console.error("Gagal mengambil data SPP:", error);
       alert("Gagal memuat data SPP");
@@ -110,7 +115,6 @@ export default function ManajemenSpp() {
 
     try {
       await markTagihanSppAsPaid(spp.id, {
-        tanggal_pembayaran: new Date().toISOString().split('T')[0], 
         metode_pembayaran: spp.metode_pembayaran
       });
       alert(`Berhasil melunasi SPP ${spp.siswa_profile?.nama}`);
@@ -134,7 +138,7 @@ export default function ManajemenSpp() {
   const handleOpenEdit = (spp) => {
     setEditingSppData(spp);
     
-    setEditDate(spp.tanggal_pembayaran !== '-' ? spp.tanggal_pembayaran : new Date().toISOString().split('T')[0]);
+    setEditDate(spp.tanggal_pembayaran !== '-' ? spp.tanggal_pembayaran : serverTime.date);
     
     let nominalAwal = spp.nominal || 0;
     if (spp.bulan === 6) { 
@@ -168,7 +172,7 @@ export default function ManajemenSpp() {
 
   // Tombol tetap per siswa, tetapi hanya membuka tagihan bulan berjalan.
   const handleBukaBlokir = async (siswa) => {
-    const tagihanBulanIni = getCurrentMonthBill(siswa.tagihan);
+    const tagihanBulanIni = getCurrentMonthBill(siswa.tagihan, serverTime);
     if (!tagihanBulanIni || !tagihanBulanIni.is_blocked) return;
 
     const konfirmasi = window.confirm(
@@ -286,7 +290,7 @@ export default function ManajemenSpp() {
             </div>
           ) : studentsList.length > 0 ? studentsList.map((siswa) => {
             const isAllLunas = siswa.tagihan.every((tagihan) => tagihan.status === 'Lunas');
-            const tagihanBulanIni = getCurrentMonthBill(siswa.tagihan);
+            const tagihanBulanIni = getCurrentMonthBill(siswa.tagihan, serverTime);
             const hasBlockedBill = tagihanBulanIni?.is_blocked === true;
             const isExpanded = expandedStudents[siswa.siswa_id];
             return (
@@ -321,7 +325,7 @@ export default function ManajemenSpp() {
                       <div key={tagihan.id} className="rounded-lg border border-gray-200 bg-white p-3">
                         <div className="flex items-start justify-between gap-3">
                           <div>
-                            <p className="text-sm font-bold text-gray-900">{new Date(tagihan.tahun, tagihan.bulan - 1).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}</p>
+                            <p className="text-sm font-bold text-gray-900">{getMonthName(tagihan.bulan)} {tagihan.tahun}</p>
                             <p className="mt-1 text-sm font-semibold text-gray-700">Rp {(tagihan.nominal || 0).toLocaleString('id-ID')}</p>
                           </div>
                           <span className={`rounded-full px-2 py-1 text-[10px] font-bold ${tagihan.status === 'Lunas' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
@@ -374,7 +378,7 @@ export default function ManajemenSpp() {
                   visibleStudents.map((siswa) => {
                     const isExpanded = expandedStudents[siswa.siswa_id];
                     const isAllLunas = siswa.tagihan.every(t => t.status === 'Lunas');
-                    const tagihanBulanIni = getCurrentMonthBill(siswa.tagihan);
+                    const tagihanBulanIni = getCurrentMonthBill(siswa.tagihan, serverTime);
                     const hasBlockedBill = tagihanBulanIni?.is_blocked === true;
 
                     return (
@@ -452,7 +456,7 @@ export default function ManajemenSpp() {
                                     {siswa.tagihan.map((spp) => (
                                       <tr key={spp.id} className="hover:bg-gray-50">
                                         <td className="p-3 text-sm font-medium text-gray-800 flex items-center gap-2">
-                                          {new Date(spp.tahun, spp.bulan - 1).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}
+                                          {getMonthName(spp.bulan)} {spp.tahun}
                                           {/* Label Blokir Kecil (Hanya muncul jika belum lunas) */}
                                           {spp.is_blocked && (
                                             <span className="px-2 py-0.5 bg-red-100 text-red-600 rounded text-[10px] font-bold">BLOKIR</span>

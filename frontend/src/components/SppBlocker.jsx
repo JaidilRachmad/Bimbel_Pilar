@@ -1,6 +1,7 @@
   import { useState, useEffect } from 'react';
   import { useNavigate } from 'react-router-dom';
   import { getMyTagihanSpp } from '../services/tagihanSppService';
+  import { getServerTime } from '../services/systemService';
   import { AlertCircle, ArrowRight, Loader2 } from 'lucide-react';
   import SppWarning from './SppWarning';
   import { getMonthName } from '../utils/helper';
@@ -14,15 +15,14 @@
     useEffect(() => {
       const checkAccess = async () => {
         try {
-          const fetchedItems = await getMyTagihanSpp();
-          
-          const today = new Date();
-          const isBlockPeriod = today.getDate() >= 10;
-          const currentMonth = today.getMonth() + 1;
-          const currentYear = today.getFullYear();
+          const [fetchedItems, serverTime] = await Promise.all([
+            getMyTagihanSpp(),
+            getServerTime(),
+          ]);
+          const isBlockPeriod = serverTime.day >= 10;
           
           const tagihanBulanIni = fetchedItems.find((spp) =>
-            Number(spp.bulan) === currentMonth && Number(spp.tahun) === currentYear
+            Number(spp.bulan) === serverTime.month && Number(spp.tahun) === serverTime.year
           );
           const nunggak = isBlockPeriod && tagihanBulanIni?.is_blocked === true
             ? tagihanBulanIni

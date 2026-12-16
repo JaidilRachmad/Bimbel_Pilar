@@ -15,6 +15,7 @@ const tagihanSpp = require("./routes/sppRoutes");
 const nilaiRoutes = require("./routes/nilaiRoutes");
 const laporanProgresRoutes = require("./routes/laporanProgresRoutes");
 const jadwalMateriRoutes = require("./routes/jadwalMateriRoutes");
+const { getIndonesiaTime } = require("./utils/time");
 
 const app = express();
 const PORT = process.env.PORT;
@@ -76,6 +77,14 @@ app.get("/", (req, res) => {
   res.status(200).json({
     success: true,
     message: "Bimbel Pilar Backend API is running!"
+  });
+});
+
+app.get("/api/time", (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.status(200).json({
+    success: true,
+    data: getIndonesiaTime(),
   });
 });
 

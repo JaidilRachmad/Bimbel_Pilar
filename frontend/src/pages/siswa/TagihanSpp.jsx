@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import DashboardLayout from '../../layouts/DashboardLayout';
 import { getMyTagihanSpp } from '../../services/tagihanSppService';
+import { getServerTime } from '../../services/systemService';
 import EKwitansi from '../../components/EKwitansi';
 import WhatsAppButton from '../../components/WhatsAppButton';
 import TagihanCard from '../../components/siswa/TagihanCard';
@@ -14,12 +15,13 @@ const formatBulan = (bulan, tahun) => `${getMonthName(bulan)} ${tahun || ''}`;
 
 const formatTanggal = (value) => {
   if (!value || value === '-') return '-';
-  const date = new Date(`${value}T00:00:00`);
+  const date = new Date(`${value}T00:00:00+07:00`);
   if (Number.isNaN(date.getTime())) return value;
   return new Intl.DateTimeFormat('id-ID', {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
+    timeZone: 'Asia/Jakarta',
   }).format(date);
 };
 
@@ -28,6 +30,7 @@ const getPeriodeKey = (item) =>
 
 export default function TagihanSpp() {
   const [tagihanSiswa, setTagihanSiswa] = useState([]);
+  const [serverTime, setServerTime] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [activeTab, setActiveTab] = useState('terdekat');
@@ -36,7 +39,10 @@ export default function TagihanSpp() {
   const fetchMySpp = async () => {
     setIsLoading(true);
     try {
-      const fetchedItems = await getMyTagihanSpp();
+      const [fetchedItems, currentServerTime] = await Promise.all([
+        getMyTagihanSpp(),
+        getServerTime(),
+      ]);
       
       const mappedData = fetchedItems.map((item) => {
         let metodeTersimpan = 'Transfer';
@@ -66,6 +72,7 @@ export default function TagihanSpp() {
       });
 
       setTagihanSiswa(mappedData);
+      setServerTime(currentServerTime);
       setError('');
     } catch (error) {
       console.error("Gagal mengambil data SPP:", error);
@@ -98,14 +105,14 @@ export default function TagihanSpp() {
   const tagihanBelumBayar = tagihanSiswa
     .filter((spp) => spp.status === 'Belum Bayar')
     .sort((a, b) => {
-      const dateA = new Date(`${a.tanggal_jatuh_tempo || '9999-12-31'}T00:00:00`).getTime();
-      const dateB = new Date(`${b.tanggal_jatuh_tempo || '9999-12-31'}T00:00:00`).getTime();
-      return dateA - dateB;
+      const dateA = a.tanggal_jatuh_tempo || '9999-12-31';
+      const dateB = b.tanggal_jatuh_tempo || '9999-12-31';
+      return dateA.localeCompare(dateB);
     });
   const riwayatPembayaran = tagihanSiswa.filter((spp) => spp.status === 'Lunas');
-  const today = new Date();
-  const periodeBulanIni =
-    `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
+  const periodeBulanIni = serverTime
+    ? `${serverTime.year}-${String(serverTime.month).padStart(2, '0')}`
+    : '';
   const tagihanBulanIni = tagihanSiswa.find(
     (spp) => getPeriodeKey(spp) === periodeBulanIni,
   ) || null;

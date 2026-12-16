@@ -6,6 +6,7 @@ const { asyncHandler, sendSuccess } = require("../utils/http");
 const { parsePositiveInt, validatePagination } = require("../utils/pagination");
 const supabase = require("../config/supabaseClient");
 const { pattern } = require("../utils/helper");
+const { getIndonesiaTime } = require("../utils/time");
 
 // ======================= VALIDASI INPUT =======================
 const ALLOWED_QUERY_KEYS = Object.freeze(["page", "limit", "status"]);
@@ -143,14 +144,14 @@ const TagihanSppController = {
 
     bayarTagihan: asyncHandler(async (req, res) => {
         const id = validateId(req.params); 
-        const { tanggal_pembayaran, metode_pembayaran } = req.body;
+        const { metode_pembayaran } = req.body;
 
         const tagihan = await TagihanSppModel.getById(id);
         if (!tagihan) throw AppError.notFound("Tagihan tidak ditemukan");
 
-        const date = new Date();
-        const year = date.getFullYear();
-        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const currentTime = getIndonesiaTime();
+        const year = currentTime.year;
+        const month = String(currentTime.month).padStart(2, '0');
         const nomor_invoice = `INV/${year}/${month}/${Date.now().toString().slice(-3)}`;
 
         const { data: invoice, error: errorInvoice } = await supabase
@@ -158,7 +159,7 @@ const TagihanSppController = {
             .insert({
                 tagihan_id: id,
                 nomor_invoice: nomor_invoice,
-                tanggal_pembayaran: tanggal_pembayaran || new Date().toISOString().split('T')[0],
+                tanggal_pembayaran: currentTime.date,
                 total_pembayaran: tagihan.nominal,
                 metode_pembayaran: metode_pembayaran || 'Transfer',
                 keterangan: 'Pembayaran SPP'
@@ -180,10 +181,10 @@ const TagihanSppController = {
     bukaBlokir: asyncHandler(async (req, res) => {
         const id = validateId(req.params);
         const tagihan = await TagihanSppModel.getById(id);
-        const today = new Date();
+        const { month, year } = getIndonesiaTime();
         const isCurrentMonth =
-            Number(tagihan.bulan) === today.getMonth() + 1 &&
-            Number(tagihan.tahun) === today.getFullYear();
+            Number(tagihan.bulan) === month &&
+            Number(tagihan.tahun) === year;
 
         if (!isCurrentMonth) {
             throw AppError.badRequest("Hanya tagihan bulan berjalan yang dapat dibuka blokirnya.");

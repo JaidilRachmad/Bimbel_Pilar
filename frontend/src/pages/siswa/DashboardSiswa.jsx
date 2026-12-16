@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import DashboardLayout from '../../layouts/DashboardLayout'
 import { useAuth } from '../../context/AuthContext'
 import { getJadwalSiswa, getLinkUnduhMateri } from '../../services/materiSiswaService'
+import { getServerTime } from '../../services/systemService'
 import SppWarning from '../../components/SppWarning';
 import FloatingWhatsApp from '../../components/FloatingWhatsapp';
 import {
@@ -24,12 +25,13 @@ function getErrorMessage(error, fallback) {
 
 function formatTanggal(tanggal) {
   if (!tanggal) return 'Tanggal belum ditentukan'
-  const parsedDate = new Date(`${tanggal}T00:00:00`)
+  const parsedDate = new Date(`${tanggal}T00:00:00+07:00`)
   if (Number.isNaN(parsedDate.getTime())) return tanggal
   return new Intl.DateTimeFormat('id-ID', {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
+    timeZone: 'Asia/Jakarta',
   }).format(parsedDate)
 }
 
@@ -44,11 +46,11 @@ function getMonthKey(tanggal) {
 function getSessionEnd(session) {
   if (!session.tanggal) return null
   const endTime = getJam(session.jam_selesai) || '23:59:59'
-  const parsedDate = new Date(`${session.tanggal}T${endTime}`)
+  const parsedDate = new Date(`${session.tanggal}T${endTime}+07:00`)
   return Number.isNaN(parsedDate.getTime()) ? null : parsedDate
 }
 
-function isSessionCompleted(session, now = Date.now()) {
+function isSessionCompleted(session, now) {
   const sessionEnd = getSessionEnd(session)
   return sessionEnd !== null && sessionEnd.getTime() <= now
 }
@@ -69,6 +71,7 @@ export default function DashboardSiswa() {
   const [selectedSubject, setSelectedSubject] = useState('')
   const [selectedMonth, setSelectedMonth] = useState('all')
   const [referenceTime, setReferenceTime] = useState(0)
+  const [serverTime, setServerTime] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [downloadingId, setDownloadingId] = useState(null)
@@ -79,8 +82,13 @@ export default function DashboardSiswa() {
     setLoading(true)
     setError('')
     try {
-      setSessions(await fetchAllStudentSessions())
-      setReferenceTime(Date.now())
+      const [allSessions, currentServerTime] = await Promise.all([
+        fetchAllStudentSessions(),
+        getServerTime(),
+      ])
+      setSessions(allSessions)
+      setServerTime(currentServerTime)
+      setReferenceTime(Date.parse(currentServerTime.timestamp))
     } catch (requestError) {
       setError(getErrorMessage(requestError, 'Gagal memuat materi belajar.'))
     } finally {
@@ -92,10 +100,14 @@ export default function DashboardSiswa() {
     let active = true
     async function fetchSessions() {
       try {
-        const allSessions = await fetchAllStudentSessions()
+        const [allSessions, currentServerTime] = await Promise.all([
+          fetchAllStudentSessions(),
+          getServerTime(),
+        ])
         if (active) {
           setSessions(allSessions)
-          setReferenceTime(Date.now())
+          setServerTime(currentServerTime)
+          setReferenceTime(Date.parse(currentServerTime.timestamp))
         }
       } catch (requestError) {
         if (active) setError(getErrorMessage(requestError, 'Gagal memuat materi belajar.'))
@@ -118,10 +130,13 @@ export default function DashboardSiswa() {
     return [...keys]
       .sort((first, second) => second.localeCompare(first))
       .map((key) => {
-        const [year, month] = key.split('-').map(Number)
         return {
           key,
-          label: new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' }).format(new Date(year, month - 1, 1)),
+          label: new Intl.DateTimeFormat('id-ID', {
+            month: 'long',
+            year: 'numeric',
+            timeZone: 'Asia/Jakarta',
+          }).format(new Date(`${key}-01T00:00:00+07:00`)),
         }
       })
   }, [sessions])
@@ -209,12 +224,13 @@ export default function DashboardSiswa() {
       return sessionEnd && sessionEnd.getTime() > referenceTime
     })
     .sort((first, second) => getSessionEnd(first) - getSessionEnd(second))[0]
-  const currentDate = new Intl.DateTimeFormat('id-ID', {
+  const currentDate = serverTime ? new Intl.DateTimeFormat('id-ID', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
     year: 'numeric',
-  }).format(new Date())
+    timeZone: serverTime.timeZone,
+  }).format(new Date(serverTime.timestamp)) : 'Memuat waktu server...'
 
   return (
     <DashboardLayout>
