@@ -2,6 +2,7 @@
 
 const supabase = require("../config/supabaseClient");
 const AppError = require("../utils/AppError");
+const { createPaginationMeta } = require("../utils/pagination");
 
 const TABLE = "tagihan_spp";
 const COLUMNS = "id, siswa_id, nominal, status, bulan, tahun, tanggal_jatuh_tempo, is_blocked, created_at, updated_at, siswa_profile(nama, nama_wali, kelas_siswa(kelas(nama_kelas))), invoice_pembayaran(metode_pembayaran, tanggal_pembayaran)";
@@ -44,7 +45,7 @@ class TagihanSppModel {
         if (error) throw error;
         return {
             items: data,
-            meta: { page, limit, total: count ?? 0, total_pages: Math.ceil((count ?? 0) / limit) },
+            meta: createPaginationMeta(page, limit, count),
         };
     }
 

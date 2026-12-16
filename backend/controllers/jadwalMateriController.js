@@ -3,26 +3,19 @@
 const JadwalMateriModel = require("../models/jadwalMateriModel");
 const AppError = require("../utils/AppError");
 const { asyncHandler, sendSuccess } = require("../utils/http");
+const {
+    DEFAULT_PAGE,
+    DEFAULT_LIMIT,
+    parsePositiveInt,
+    validatePagination,
+} = require("../utils/pagination");
 const supabase = require("../config/supabaseClient");
+const { pattern } = require("../utils/helper");
 
-const DEFAULT_PAGE = 1;
-const DEFAULT_LIMIT = 10;
-
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ALLOWED_QUERY_KEYS = Object.freeze(["page", "limit", "kelas_id", "tentor_id"]);
 
-function assertValid(errors) {
-    if (errors.length) throw AppError.badRequest("Validasi gagal", errors);
-}
-
-function parsePositiveInt(value, fallback) {
-    if (value === undefined) return fallback;
-    if (typeof value !== "string" || !/^\d+$/.test(value)) return NaN;
-    return Number.parseInt(value, 10);
-}
-
 function validateId(params) {
-    assertValid(UUID_PATTERN.test(params.id || "") ? [] : ["ID jadwal materi tidak valid"]);
+    AppError.assertValid(pattern.uuid.test(params.id || "") ? [] : ["ID jadwal materi tidak valid"]);
     return params.id;
 }
 
@@ -36,11 +29,11 @@ function validateBody(body) {
         errors.push("Terdapat field yang tidak diizinkan");
     }
 
-    if (!UUID_PATTERN.test(body.kelas_id || "")) {
+    if (!pattern.uuid.test(body.kelas_id || "")) {
         errors.push("kelas_id wajib diisi dan harus berformat UUID yang valid");
     }
 
-    if (!UUID_PATTERN.test(body.tentor_id || "")) {
+    if (!pattern.uuid.test(body.tentor_id || "")) {
         errors.push("tentor_id wajib diisi dan harus berformat UUID yang valid");
     }
 
@@ -52,7 +45,7 @@ function validateBody(body) {
         errors.push("Format tanggal harus YYYY-MM-DD");
     }
 
-    assertValid(errors);
+    AppError.assertValid(errors);
     return {
         kelas_id: body.kelas_id,
         tentor_id: body.tentor_id,
@@ -72,26 +65,23 @@ function validateListQuery(query) {
         errors.push("Terdapat parameter query yang tidak diizinkan");
     }
 
-    const page = parsePositiveInt(query.page, DEFAULT_PAGE);
-    const limit = parsePositiveInt(query.limit, DEFAULT_LIMIT);
-
-    if (!Number.isInteger(page) || page < 1) errors.push("page harus bilangan bulat >= 1");
-    if (!Number.isInteger(limit) || limit < 1 || limit > DEFAULT_LIMIT) errors.push(`limit harus 1 sampai ${DEFAULT_LIMIT}`);
+    const pagination = validatePagination(query, { maxLimit: DEFAULT_LIMIT });
+    errors.push(...pagination.errors);
 
     let kelas_id;
     if (query.kelas_id !== undefined) {
-        if (!UUID_PATTERN.test(query.kelas_id)) errors.push("Filter kelas_id tidak valid");
+        if (!pattern.uuid.test(query.kelas_id)) errors.push("Filter kelas_id tidak valid");
         kelas_id = query.kelas_id;
     }
 
     let tentor_id;
     if (query.tentor_id !== undefined) {
-        if (!UUID_PATTERN.test(query.tentor_id)) errors.push("Filter tentor_id tidak valid");
+        if (!pattern.uuid.test(query.tentor_id)) errors.push("Filter tentor_id tidak valid");
         tentor_id = query.tentor_id;
     }
 
-    assertValid(errors);
-    return { page, limit, kelas_id, tentor_id };
+    AppError.assertValid(errors);
+    return { page: pagination.page, limit: pagination.limit, kelas_id, tentor_id };
 }
 
 const JadwalMateriController = {

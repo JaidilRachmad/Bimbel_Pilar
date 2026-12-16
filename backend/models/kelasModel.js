@@ -1,6 +1,7 @@
 "use strict";
 const supabase = require("../config/supabaseClient");
 const AppError = require("../utils/AppError");
+const { createPaginationMeta } = require("../utils/pagination");
 
 const TABLE = "kelas";
 const TABLE_KELAS_SISWA = "kelas_siswa";
@@ -41,7 +42,7 @@ class KelasModel {
         const { rows, total } = await KelasModel.#selectPage({ offset, limit, jenjang, sort });
         return {
             items: rows,
-            meta: { page, limit, total, total_pages: Math.ceil(total / limit) },
+            meta: createPaginationMeta(page, limit, total),
         };
     }
     static async getById(id) {

@@ -1,6 +1,7 @@
 "use strict";
 const supabase = require("../config/supabaseClient");
 const AppError = require("../utils/AppError");
+const { createPaginationMeta } = require("../utils/pagination");
 
 const TABLE = "laporan_progres";
 const COLUMNS = `
@@ -51,7 +52,7 @@ class LaporanProgresModel {
         if (error) throw error;
         return {
             items: data,
-            meta: { page, limit, total: count ?? 0, total_pages: Math.ceil((count ?? 0) / limit) },
+            meta: createPaginationMeta(page, limit, count),
         };
     }
 

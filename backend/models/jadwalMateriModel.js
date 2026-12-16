@@ -2,6 +2,7 @@
 
 const supabase = require("../config/supabaseClient");
 const AppError = require("../utils/AppError");
+const { createPaginationMeta } = require("../utils/pagination");
 
 const TABLE = "sesi_pembelajaran";
 const TABLE_KELAS_SISWA = "kelas_siswa";
@@ -36,7 +37,7 @@ class JadwalMateriModel {
         const { rows, total } = await JadwalMateriModel.#selectPage({ offset, limit, kelas_id, tentor_id });
         return {
             items: rows,
-            meta: { page, limit, total, total_pages: Math.ceil(total / limit) },
+            meta: createPaginationMeta(page, limit, total),
         };
     }
 
@@ -52,7 +53,7 @@ class JadwalMateriModel {
         const kelasIds = (kelasSiswaList || []).map(ks => ks.kelas_id);
 
         if (kelasIds.length === 0) {
-            return { items: [], meta: { page, limit, total: 0, total_pages: 0 } };
+            return { items: [], meta: createPaginationMeta(page, limit, 0) };
         }
 
         let query = supabase.from(TABLE).select(COLUMNS, { count: "exact" }).in("kelas_id", kelasIds);
@@ -66,7 +67,7 @@ class JadwalMateriModel {
         const total = count ?? 0;
         return {
             items: data,
-            meta: { page, limit, total, total_pages: Math.ceil(total / limit) },
+            meta: createPaginationMeta(page, limit, total),
         };
     }
 

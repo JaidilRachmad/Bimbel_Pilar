@@ -2,6 +2,7 @@
 
 const supabase = require("../config/supabaseClient");
 const AppError = require("../utils/AppError");
+const { createPaginationMeta } = require("../utils/pagination");
 
 const TABLE = "penilaian_siswa";
 const COLUMNS = "id, sesi_id, siswa_id, nilai, tipe_nilai, keterangan, created_at";
@@ -36,10 +37,10 @@ class PenilaianSiswaModel {
             if (sessionError) throw sessionError;
             const sessionIds = (sessions || []).map(({ id }) => id);
             if (sesi_id && !sessionIds.includes(sesi_id)) {
-                return { items: [], meta: { page, limit, total: 0, total_pages: 0 } };
+                return { items: [], meta: createPaginationMeta(page, limit, 0) };
             }
             if (sessionIds.length === 0) {
-                return { items: [], meta: { page, limit, total: 0, total_pages: 0 } };
+                return { items: [], meta: createPaginationMeta(page, limit, 0) };
             }
             query = query.in("sesi_id", sesi_id ? [sesi_id] : sessionIds);
         }
@@ -51,7 +52,7 @@ class PenilaianSiswaModel {
         if (error) throw error;
         return {
             items: data,
-            meta: { page, limit, total: count ?? 0, total_pages: Math.ceil((count ?? 0) / limit) },
+            meta: createPaginationMeta(page, limit, count),
         };
     }
 

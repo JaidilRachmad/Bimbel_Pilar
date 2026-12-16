@@ -3,25 +3,15 @@
 const TagihanSppModel = require("../models/sppModel");
 const AppError = require("../utils/AppError");
 const { asyncHandler, sendSuccess } = require("../utils/http");
+const { parsePositiveInt, validatePagination } = require("../utils/pagination");
 const supabase = require("../config/supabaseClient");
+const { pattern } = require("../utils/helper");
 
 // ======================= VALIDASI INPUT =======================
-
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ALLOWED_QUERY_KEYS = Object.freeze(["page", "limit", "status"]);
 
-function assertValid(errors) {
-    if (errors.length) throw AppError.badRequest("Validasi gagal", errors);
-}
-
-function parsePositiveInt(value, fallback) {
-    if (value === undefined) return fallback;
-    if (typeof value !== "string" || !/^\d+$/.test(value)) return NaN;
-    return Number.parseInt(value, 10);
-}
-
 function validateId(params) {
-    assertValid(UUID_PATTERN.test(params.id || "") ? [] : ["ID tagihan tidak valid"]);
+    AppError.assertValid(pattern.uuid.test(params.id || "") ? [] : ["ID tagihan tidak valid"]);
     return params.id;
 }
 
@@ -35,7 +25,7 @@ function validateBody(body) {
         errors.push("Terdapat field yang tidak diizinkan"); // Cegah mass assignment
     }
 
-    if (!UUID_PATTERN.test(body.siswa_id || "")) {
+    if (!pattern.uuid.test(body.siswa_id || "")) {
         errors.push("siswa_id wajib diisi dan harus berformat UUID yang valid");
     }
 
@@ -59,7 +49,7 @@ function validateBody(body) {
         errors.push("tahun wajib diisi dengan format angka tahun yang valid (misal: 2026)");
     }
 
-    assertValid(errors);
+    AppError.assertValid(errors);
     return {
         siswa_id: body.siswa_id,
         nominal,
@@ -77,10 +67,8 @@ function validateListQuery(query) {
         errors.push("Terdapat parameter query yang tidak diizinkan");
     }
 
-    const page = parsePositiveInt(query.page, 1);
-    const limit = parsePositiveInt(query.limit, 10);
-    if (!Number.isInteger(page) || page < 1) errors.push("page harus bilangan bulat >= 1");
-    if (!Number.isInteger(limit) || limit < 1 || limit > 100) errors.push("limit harus 1 sampai 100");
+    const pagination = validatePagination(query);
+    errors.push(...pagination.errors);
 
     let status;
     if (query.status !== undefined) {
@@ -88,8 +76,8 @@ function validateListQuery(query) {
         if (!["Belum Bayar", "Lunas"].includes(status)) errors.push("Filter status tidak valid");
     }
 
-    assertValid(errors);
-    return { page, limit, status };
+    AppError.assertValid(errors);
+    return { page: pagination.page, limit: pagination.limit, status };
 }
 
 // ======================= HANDLER =======================

@@ -2,6 +2,7 @@
 
 const supabase = require("../config/supabaseClient");
 const AppError = require("../utils/AppError");
+const { createPaginationMeta } = require("../utils/pagination");
 
 const TABLE = "kelas_tentor";
 const COLUMNS = "id, kelas_id, tentor_id, mapel_id, created_at";
@@ -32,7 +33,7 @@ class KelasTentorModel {
 
         return {
             items: rows,
-            meta: { page, limit, total, total_pages: Math.ceil(total / limit) }
+            meta: createPaginationMeta(page, limit, total)
         };
     }
 
