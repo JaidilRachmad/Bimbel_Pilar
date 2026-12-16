@@ -14,3 +14,11 @@ export function getMonthNumber(monthName) {
   );
   return monthIndex >= 0 ? monthIndex + 1 : null;
 }
+
+const WHATSAPP_ADMIN_NUMBER = import.meta.env.VITE_WHATSAPP_ADMIN;
+
+export function getWhatsAppUrl(message) {
+  if (!WHATSAPP_ADMIN_NUMBER) return null;
+
+  return `https://api.whatsapp.com/send/?phone=${WHATSAPP_ADMIN_NUMBER}&text=${encodeURIComponent(message)}&type=phone_number&app_absent=0`;
+}

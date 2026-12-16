@@ -42,7 +42,6 @@
       checkAccess();
     }, []);
 
-    // Tampilkan loading layar penuh saat ngecek API
     if (isChecking) {
       return (
         <div className="min-h-screen flex items-center justify-center bg-gray-50">

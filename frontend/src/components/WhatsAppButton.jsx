@@ -1,12 +1,11 @@
 import { FaWhatsapp } from 'react-icons/fa';
+import { getWhatsAppUrl } from '../utils/helper';
 
 export default function WhatsAppButton({ periode, status }) {
-  const whatsappNumber = import.meta.env.VITE_WHATSAPP_ADMIN;
-
-  if (!whatsappNumber) return null;
-
   const message = `Halo Admin Bimbel Pilar, saya ingin bertanya mengenai tagihan SPP bulan ${periode}. Status tagihan: ${status}. Mohon informasinya. Terima kasih.`;
-  const whatsappUrl = `https://api.whatsapp.com/send/?phone=${whatsappNumber}&text=${encodeURIComponent(message)}&type=phone_number&app_absent=0`;
+  const whatsappUrl = getWhatsAppUrl(message);
+
+  if (!whatsappUrl) return null;
 
   return (
     <a

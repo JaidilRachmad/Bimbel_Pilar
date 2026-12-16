@@ -80,7 +80,6 @@ export default function DaftarPengguna() {
   const isTentor = activeTab === 'tentor';
   const assignmentsLoading = isTentor && assignmentLoad.requestKey !== requestKey;
 
-  // Ambil data sesuai tab yang aktif
   useEffect(() => {
     let active = true;
     getAllUsers(activeTab)
