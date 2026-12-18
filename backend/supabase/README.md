@@ -1,6 +1,6 @@
 # Setup Database Supabase
 
-Panduan ini digunakan untuk menyiapkan database Bimbel Pilar menggunakan Supabase pada lingkungan masing-masing anggota tim.
+Panduan ini digunakan untuk menyiapkan database Bimbel Pilar menggunakan Supabase pada lingkungan masing-masing.
 
 ## 1. Membuat Akun Supabase
 
@@ -78,10 +78,3 @@ Jangan membagikan atau mengunggah file `.env` ke repository GitLab.
 ## 7. Selesai
 
 Setelah seluruh langkah berhasil dilakukan, database Supabase sudah siap digunakan untuk menjalankan aplikasi Bimbel Pilar.
-
-**Catatan:**
-- Setiap anggota tim menggunakan project Supabase masing-masing.
-- Database dibuat berdasarkan file SQL yang tersedia di repository.
-- Proses ini hanya membuat struktur database, bukan menyalin data dari database Supabase anggota tim lain.
-- Akun admin dibuat secara terpisah melalui Supabase Authentication.
-- Pastikan konfigurasi environment backend sudah sesuai dengan project Supabase masing-masing.
