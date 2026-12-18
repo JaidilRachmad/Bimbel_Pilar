@@ -71,6 +71,7 @@ Bimbel_Pilar/
 │   ├── services/            # Layanan token & AI report generator
 │   ├── utils/               # Helper (AppError, format waktu Indonesia, dll.)
 │   ├── index.js             # Entry point server Express
+│   ├── supabase/            # Tutorial setup database Supabase
 │   └── package.json
 ├── frontend/                # Aplikasi web client (React + Vite)
 │   ├── public/              # Aset statis publik
@@ -188,3 +189,6 @@ npm run preview
 # Jalankan ESLint
 npm run lint
 ```
+
+### 4. Setup Database Supabase
+Ikuti [tutorial setup database Supabase](./backend/supabase/readme.md2) untuk menyiapkan database project.
