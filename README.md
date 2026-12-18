@@ -104,7 +104,7 @@ Pastikan perangkat Anda sudah terpasang:
 
 ### 1. Clone Repository
 ```bash
-git clone <url-repository-anda>
+git clone <https://github.com/JaidilRachmad/Bimbel_Pilar.git>
 cd Bimbel_Pilar
 ```
 
