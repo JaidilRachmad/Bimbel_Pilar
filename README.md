@@ -191,4 +191,4 @@ npm run lint
 ```
 
 ### 4. Setup Database Supabase
-Ikuti [tutorial setup database Supabase](./backend/supabase/README.md2) untuk menyiapkan database project.
+Ikuti [tutorial setup database Supabase](./backend/supabase/README.md) untuk menyiapkan database project.
