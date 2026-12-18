@@ -1,56 +1,60 @@
-# Bimbel Pilar — Sistem Informasi Administrasi & Pembelajaran
-
-Sistem Informasi Administrasi dan Pembelajaran berbasis web untuk **Bimbel Pilar Cendekia**. Aplikasi ini dirancang untuk mengintegrasikan pengelolaan kelas, jadwal materi, penilaian, laporan perkembangan belajar siswa berbasis AI, serta administrasi pembayaran SPP dalam satu platform terpadu bagi **Admin**, **Tentor**, dan **Siswa**.
+<div align="center">
+  <img src="frontend/src/assets/logo.png" alt="Logo Bimbel Pilar" width="140" />
+  <h1>Bimbel Pilar — Sistem Informasi Administrasi & Pembelajaran</h1>
+  <p>
+    Platform manajemen administrasi, pembelajaran, penilaian berbasis AI, dan pembayaran SPP terpadu untuk <strong>Bimbel Pilar Cendekia</strong>.
+  </p>
+</div>
 
 ---
 
 ## Tentang Project
 
-**Bimbel Pilar** memisahkan alur kerja ke dalam tiga peran (*role-based access control*):
+**Bimbel Pilar** adalah aplikasi web yang dirancang untuk mempermudah operasional bimbingan belajar dengan memisahkan alur kerja ke dalam tiga peran (*role-based access control*):
 
 1. **Admin**
    - Mengelola data pengguna (Siswa, Tentor, Admin) beserta pembuatan token login.
    - Mengelola data kelas, mata pelajaran tentor, dan penjadwalan materi.
-   - Mengelola tagihan SPP, verifikasi/status pembayaran, serta rekapitulasi nilai dan laporan belajar.
+   - Mengelola tagihan SPP, status pembayaran, E-Kwitansi, serta rekapitulasi nilai dan laporan belajar.
 2. **Tentor**
    - Melihat daftar kelas yang diampu dan detail sesi pembelajaran.
    - Mengelola jadwal & materi kelas serta menginput nilai dan catatan perkembangan siswa per sesi.
 3. **Siswa**
    - Login menggunakan token akses yang diberikan admin.
    - Melihat jadwal/materi pembelajaran, laporan progres belajar, serta riwayat tagihan SPP dan E-Kwitansi.
-   - Dilengkapi mekanisme *SPP Blocker* untuk membatasi akses halaman nilai/laporan apabila terdapat tagihan SPP yang belum diselesaikan sesuai kebijakan bimbel.
-
----
-
-## Value & Manfaat Project
-
-- **Efisiensi Administrasi Terpusat**: Menggantikan pencatatan manual untuk data siswa, tentor, kelas, jadwal materi, dan tagihan SPP dalam satu sistem terintegrasi.
-- **Laporan Perkembangan Belajar Berbasis AI**: Memanfaatkan model AI (OpenAI SDK yang terhubung ke NVIDIA NIM API) untuk merangkum nilai dan catatan tentor menjadi narasi *catatan wali kelas* dan *saran pengembangan* yang konstruktif.
-- **Transparansi Keuangan & SPP**: Pemantauan status tagihan SPP secara real-time, penerbitan E-Kwitansi digital, pengingat WhatsApp admin, serta kontrol akses otomatis (*SPP Blocker*).
-- **Akses Mudah & Aman**: Autentikasi berbasis JWT dengan dukungan login email/password untuk Admin serta login berbasis token terenkripsi untuk Tentor dan Siswa.
-- **Dokumentasi API Siap Pakai**: Backend dilengkapi **Swagger UI** (`/docs`) untuk memudahkan pengujian dan integrasi API.
+   - Dilengkapi mekanisme *SPP Blocker* untuk membatasi akses halaman nilai/laporan apabila terdapat tagihan SPP yang belum diselesaikan.
 
 ---
 
 ## Bahasa Pemrograman & Tech Stack
 
 ### Bahasa Pemrograman
-- **JavaScript (ES6+ / CommonJS & ESM)**: Bahasa utama pada backend (Node.js) dan frontend (React JSX).
-- **HTML5 & CSS3**: Struktur halaman dan styling antarmuka.
-- **PostgreSQL (via Supabase)**: Penyimpanan data relasional.
+<p>
+  <img src="https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black" alt="JavaScript" />
+  <img src="https://img.shields.io/badge/HTML5-E34F26?style=for-the-badge&logo=html5&logoColor=white" alt="HTML5" />
+  <img src="https://img.shields.io/badge/CSS3-1572B6?style=for-the-badge&logo=css3&logoColor=white" alt="CSS3" />
+  <img src="https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL" />
+</p>
 
-### Backend (`/backend`)
-- **Runtime & Framework**: Node.js, Express 5 (`express`)
-- **Database & Auth**: Supabase (`@supabase/supabase-js`), JSON Web Token (`jsonwebtoken`), `bcrypt`
-- **AI Integration**: `openai` (terintegrasi dengan NVIDIA API endpoint)
-- **API Documentation**: `swagger-jsdoc`, `swagger-ui-express`
-- **Utilities**: `cors`, `dotenv`, `nodemon` (dev)
+### Backend
+<p>
+  <img src="https://img.shields.io/badge/Node.js-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="Node.js" />
+  <img src="https://img.shields.io/badge/Express.js-000000?style=for-the-badge&logo=express&logoColor=white" alt="Express.js" />
+  <img src="https://img.shields.io/badge/Supabase-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white" alt="Supabase" />
+  <img src="https://img.shields.io/badge/JWT-000000?style=for-the-badge&logo=jsonwebtokens&logoColor=white" alt="JWT" />
+  <img src="https://img.shields.io/badge/Swagger-85EA2D?style=for-the-badge&logo=swagger&logoColor=black" alt="Swagger" />
+  <img src="https://img.shields.io/badge/OpenAI_SDK-412991?style=for-the-badge&logo=openai&logoColor=white" alt="OpenAI SDK" />
+</p>
 
-### Frontend (`/frontend`)
-- **Library & Build Tool**: React 19, Vite 8, React Router DOM v7
-- **Styling & Icons**: Tailwind CSS v4 (`@tailwindcss/vite`), PostCSS, Lucide React (`lucide-react`), React Icons (`react-icons`)
-- **HTTP & Backend Client**: Axios (`axios`), `@supabase/supabase-js`
-- **Linting**: ESLint 10 (`eslint-plugin-react-hooks`, `eslint-plugin-react-refresh`)
+### Frontend
+<p>
+  <img src="https://img.shields.io/badge/React_19-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React" />
+  <img src="https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite" />
+  <img src="https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white" alt="Tailwind CSS" />
+  <img src="https://img.shields.io/badge/React_Router-CA4245?style=for-the-badge&logo=reactrouter&logoColor=white" alt="React Router" />
+  <img src="https://img.shields.io/badge/Axios-5A29E4?style=for-the-badge&logo=axios&logoColor=white" alt="Axios" />
+  <img src="https://img.shields.io/badge/ESLint-4B32C3?style=for-the-badge&logo=eslint&logoColor=white" alt="ESLint" />
+</p>
 
 ---
 
@@ -71,7 +75,7 @@ Bimbel_Pilar/
 ├── frontend/                # Aplikasi web client (React + Vite)
 │   ├── public/              # Aset statis publik
 │   ├── src/
-│   │   ├── assets/          # Gambar & logo
+│   │   ├── assets/          # Gambar & logo (logo.png, dll.)
 │   │   ├── components/      # Komponen UI reusable (Admin, Siswa, Layout, dll.)
 │   │   ├── config/          # Konfigurasi grade scale & Supabase client
 │   │   ├── context/         # AuthContext
@@ -111,7 +115,8 @@ cd backend
 npm install
 ```
 
-Buat file `.env` di dalam folder `backend/` dan sesuaikan variabel berikut:
+Buat file `.env` di dalam folder `backend/` mengacu pada contoh berikut (**`.env` example**):
+
 ```env
 PORT=5000
 NODE_ENV=development
@@ -157,7 +162,8 @@ cd frontend
 npm install
 ```
 
-Buat file `.env.local` di dalam folder `frontend/` dan isi variabel berikut:
+Buat file `.env.local` di dalam folder `frontend/` mengacu pada contoh berikut (**`.env.local` example**):
+
 ```env
 VITE_API_URL=http://localhost:5000/api
 VITE_SUPABASE_URL=https://your-project.supabase.co
